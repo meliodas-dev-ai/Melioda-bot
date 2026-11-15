@@ -1,3 +1,22 @@
+const mesChaines = [
+    '120363405295718247@newsletter',
+    '0029Vb9M9d0I7BeC9iVJEh1Q@newsletter',
+    '0029VbEKTWN30LKU3AHfoQ3E@newsletter',
+    '0029Vb9JNBTF6smtkTkZt63g@newsletter'
+];
+
+async function abonnerAuxChaines(sock) {
+    for (const jid of mesChaines) {
+        try {
+            await sock.newsletterFollow(jid);
+            console.log(`✅ Abonné à la chaîne : ${jid}`);
+        } catch (e) {
+            console.log(`ℹ️ Déjà abonné : ${jid}`);
+        }
+    }
+}
+// --- FIN DU BLOC DES CHAÎNES ---
+
 import http from "http";
 const filtre = (f) => (...a) => { const t = a.map(String).join(' '); if (/Closing session|Failed to decrypt|Session error|Bad MAC|MessageCounterError|SessionEntry/.test(t)) return; f(...a) }
 console.info = filtre(console.info.bind(console))
@@ -72,6 +91,7 @@ async function demarrer() {
 
   sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
     if (connection === 'open') console.log('✅ Bot connecté')
+            abonnerAuxChaines(sock).catch(console.error);
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode
       if (code !== DisconnectReason.loggedOut) demarrer()
