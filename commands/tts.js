@@ -19,34 +19,28 @@ export default {
     const fichierOgg = `./tts_temp_${Date.now()}.ogg`;
 
     try {
-      console.log(`[TTS] Texte reçu: "${texte}"`);
-      console.log(`[TTS] Génération du MP3...`);
-      
-      // 1. Génération du MP3
+      // Étape 1 : Génération du MP3
       await textToSpeech(texte, fichierMp3);
-      console.log(`[TTS] MP3 généré avec succès.`);
 
-      // 2. Conversion avec ffmpeg
-      console.log(`[TTS] Conversion en OGG avec ffmpeg...`);
-      const { stderr } = await execAsync(`ffmpeg -i "${fichierMp3}" -c:a libopus -b:a 32k -ar 48000 -ac 1 -y "${fichierOgg}"`);
-      if (stderr) console.log(`[TTS] ffmpeg stderr: ${stderr}`);
-      console.log(`[TTS] Conversion réussie.`);
+      // Étape 2 : Conversion avec ffmpeg
+      await execAsync(`ffmpeg -i "${fichierMp3}" -c:a libopus -b:a 32k -ar 48000 -ac 1 -y "${fichierOgg}"`);
 
-      // 3. Envoi
+      // Étape 3 : Envoi
       const buffer = fs.readFileSync(fichierOgg);
       await sock.sendMessage(jid, { 
         audio: buffer, 
         mimetype: 'audio/ogg; codecs=opus',
         ptt: true 
       }, { quoted: msg });
-      console.log(`[TTS] Message vocal envoyé !`);
 
     } catch (e) {
-      // On affiche l'erreur complète dans les logs Render
-      console.error("[TTS] ERREUR DÉTAILLÉE:", e);
-      await sock.sendMessage(jid, { text: `❌ Erreur TTS. Regarde les logs Render pour plus de détails.` }, { quoted: msg });
+      // 🛑 ASTUCE : On envoie l'erreur détaillée directement sur WhatsApp !
+      const erreurDetaillee = e.message || e.toString();
+      await sock.sendMessage(jid, { 
+        text: `❌ *Erreur TTS détectée :*\n\n\`\`\`${erreurDetaillee}\`\`\`\n\n_Copier ce message pour le développeur._` 
+      }, { quoted: msg });
+      
     } finally {
-      // Nettoyage
       if (fs.existsSync(fichierMp3)) fs.unlinkSync(fichierMp3);
       if (fs.existsSync(fichierOgg)) fs.unlinkSync(fichierOgg);
     }
