@@ -17,37 +17,42 @@ export default {
     }
 
     const timestamp = Date.now();
-    // 🛑 CORRECTION : On utilise /tmp qui est toujours accessible en écriture
-    const fichierMp3 = path.join('/tmp', `tts_temp_${timestamp}.mp3`);
     const fichierOgg = path.join('/tmp', `tts_temp_${timestamp}.ogg`);
+    const listeFichiersMp3 = [];
 
     try {
-      // 1. Récupérer l'URL de l'audio
-      const audioUrl = googleTTS.getAudioUrl(texte, {
-        lang: 'fr',
-        slow: false,
-        host: 'https://translate.google.com',
-      });
-
-      // 2. Télécharger l'audio
-      const response = await fetch(audioUrl);
-      if (!response.ok) throw new Error(`Erreur téléchargement: ${response.status}`);
-      
-      const arrayBuffer = await response.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
-      
-      // 3. Sauvegarder le fichier MP3 dans /tmp
-      fs.writeFileSync(fichierMp3, buffer);
-      
-      // 4. Vérifier que le fichier existe et n'est pas vide
-      if (!fs.existsSync(fichierMp3) || fs.statSync(fichierMp3).size === 0) {
-        throw new Error("Le fichier audio téléchargé est vide.");
+      // 1. Découper le texte en morceaux de 190 caractères maximum
+      const morceaux = [];
+      for (let i = 0; i < texte.length; i += 190) {
+        morceaux.push(texte.substring(i, i + 190));
       }
 
-      // 5. Convertir en OGG avec ffmpeg
-      await execAsync(`ffmpeg -i "${fichierMp3}" -c:a libopus -b:a 32k -ar 48000 -ac 1 -y "${fichierOgg}"`);
+      // 2. Télécharger chaque morceau
+      for (let i = 0; i < morceaux.length; i++) {
+        const audioUrl = googleTTS.getAudioUrl(morceaux[i], {
+          lang: 'fr',
+          slow: false,
+          host: 'https://translate.google.com',
+        });
 
-      // 6. Envoyer la note vocale
+        const response = await fetch(audioUrl);
+        if (!response.ok) throw new Error(`Erreur téléchargement morceau ${i}`);
+        
+        const arrayBuffer = await response.arrayBuffer();
+        const fichierMp3 = path.join('/tmp', `tts_temp_${timestamp}_${i}.mp3`);
+        fs.writeFileSync(fichierMp3, Buffer.from(arrayBuffer));
+        listeFichiersMp3.push(fichierMp3);
+      }
+
+      // 3. Créer un fichier texte listant tous les MP3 pour ffmpeg
+      const listeConcat = path.join('/tmp', `tts_liste_${timestamp}.txt`);
+      const contenuListe = listeFichiersMp3.map(f => `file '${f}'`).join('\n');
+      fs.writeFileSync(listeConcat, contenuListe);
+
+      // 4. Concaténer tous les MP3 et convertir en OGG en une seule commande
+      await execAsync(`ffmpeg -f concat -safe 0 -i "${listeConcat}" -c:a libopus -b:a 32k -ar 48000 -ac 1 -y "${fichierOgg}"`);
+
+      // 5. Envoyer la note vocale finale
       const audioBuffer = fs.readFileSync(fichierOgg);
       await sock.sendMessage(jid, { 
         audio: audioBuffer, 
@@ -58,11 +63,13 @@ export default {
     } catch (e) {
       console.error("Erreur .tts:", e);
       await sock.sendMessage(jid, { 
-        text: `❌ *Erreur TTS :*\n\n\`\`\`${e.message.substring(0, 500)}\`\`\`` 
+        text: `❌ *Erreur TTS :*\n\n\`\`\`${e.message.substring(0, 300)}\`\`\`` 
       }, { quoted: msg });
     } finally {
-      // Nettoyage dans /tmp
-      if (fs.existsSync(fichierMp3)) fs.unlinkSync(fichierMp3);
+      // Nettoyage
+      listeFichiersMp3.forEach(f => { if (fs.existsSync(f)) fs.unlinkSync(f); });
+      const listeConcat = path.join('/tmp', `tts_liste_${timestamp}.txt`);
+      if (fs.existsSync(listeConcat)) fs.unlinkSync(listeConcat);
       if (fs.existsSync(fichierOgg)) fs.unlinkSync(fichierOgg);
     }
   },
