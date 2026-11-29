@@ -1,4 +1,4 @@
-import { textToSpeech } from 'text-to-speech-mp3';
+import * as googleTTS from '@sefinek/google-tts-api';
 import fs from 'fs';
 import path from 'path';
 import { exec } from 'child_process';
@@ -16,44 +16,51 @@ export default {
       return await sock.sendMessage(jid, { text: "⚠️ Usage: .tts Bonjour comment ça va ?" }, { quoted: msg });
     }
 
-    // Utiliser un chemin absolu basé sur le dossier actuel
     const timestamp = Date.now();
     const dossierCourant = process.cwd();
-    
-    // La bibliothèque ajoute .mp3 elle-même, donc on ne met pas l'extension ici
-    const fichierMp3SansExt = path.join(dossierCourant, `tts_temp_${timestamp}`);
-    const fichierMp3 = `${fichierMp3SansExt}.mp3`;
+    const fichierMp3 = path.join(dossierCourant, `tts_temp_${timestamp}.mp3`);
     const fichierOgg = path.join(dossierCourant, `tts_temp_${timestamp}.ogg`);
 
     try {
-      // 1. Générer le MP3
-      await textToSpeech(texte, fichierMp3SansExt);
+      // 1. Récupérer l'URL de l'audio via Google TTS (en français)
+      const audioUrl = googleTTS.getAudioUrl(texte, {
+        lang: 'fr',
+        slow: false,
+        host: 'https://translate.google.com',
+      });
 
-      // 2. VÉRIFIER que le fichier existe vraiment avant ffmpeg
-      if (!fs.existsSync(fichierMp3)) {
-        throw new Error(`Le fichier MP3 n'a pas été créé. Vérifie la connexion à Google TTS.`);
+      // 2. Télécharger l'audio
+      const response = await fetch(audioUrl);
+      if (!response.ok) throw new Error(`Erreur téléchargement: ${response.status}`);
+      
+      const arrayBuffer = await response.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      
+      // 3. Sauvegarder le fichier MP3
+      fs.writeFileSync(fichierMp3, buffer);
+      
+      // 4. Vérifier que le fichier existe et n'est pas vide
+      if (!fs.existsSync(fichierMp3) || fs.statSync(fichierMp3).size === 0) {
+        throw new Error("Le fichier audio téléchargé est vide.");
       }
 
-      // 3. Convertir avec ffmpeg (chemins absolus)
+      // 5. Convertir en OGG avec ffmpeg
       await execAsync(`ffmpeg -i "${fichierMp3}" -c:a libopus -b:a 32k -ar 48000 -ac 1 -y "${fichierOgg}"`);
 
-      // 4. Lire et envoyer
-      const buffer = fs.readFileSync(fichierOgg);
+      // 6. Envoyer la note vocale
+      const audioBuffer = fs.readFileSync(fichierOgg);
       await sock.sendMessage(jid, { 
-        audio: buffer, 
+        audio: audioBuffer, 
         mimetype: 'audio/ogg; codecs=opus',
         ptt: true 
       }, { quoted: msg });
 
     } catch (e) {
       console.error("Erreur .tts:", e);
-      // Envoyer l'erreur détaillée sur WhatsApp
-      const erreurDetaillee = e.message || e.toString();
       await sock.sendMessage(jid, { 
-        text: `❌ *Erreur TTS :*\n\n\`\`\`${erreurDetaillee.substring(0, 500)}\`\`\`` 
+        text: `❌ *Erreur TTS :*\n\n\`\`\`${e.message.substring(0, 500)}\`\`\`` 
       }, { quoted: msg });
     } finally {
-      // Nettoyage
       if (fs.existsSync(fichierMp3)) fs.unlinkSync(fichierMp3);
       if (fs.existsSync(fichierOgg)) fs.unlinkSync(fichierOgg);
     }
