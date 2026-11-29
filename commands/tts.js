@@ -17,12 +17,12 @@ export default {
     }
 
     const timestamp = Date.now();
-    const dossierCourant = process.cwd();
-    const fichierMp3 = path.join(dossierCourant, `tts_temp_${timestamp}.mp3`);
-    const fichierOgg = path.join(dossierCourant, `tts_temp_${timestamp}.ogg`);
+    // 🛑 CORRECTION : On utilise /tmp qui est toujours accessible en écriture
+    const fichierMp3 = path.join('/tmp', `tts_temp_${timestamp}.mp3`);
+    const fichierOgg = path.join('/tmp', `tts_temp_${timestamp}.ogg`);
 
     try {
-      // 1. Récupérer l'URL de l'audio via Google TTS (en français)
+      // 1. Récupérer l'URL de l'audio
       const audioUrl = googleTTS.getAudioUrl(texte, {
         lang: 'fr',
         slow: false,
@@ -36,7 +36,7 @@ export default {
       const arrayBuffer = await response.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
       
-      // 3. Sauvegarder le fichier MP3
+      // 3. Sauvegarder le fichier MP3 dans /tmp
       fs.writeFileSync(fichierMp3, buffer);
       
       // 4. Vérifier que le fichier existe et n'est pas vide
@@ -61,6 +61,7 @@ export default {
         text: `❌ *Erreur TTS :*\n\n\`\`\`${e.message.substring(0, 500)}\`\`\`` 
       }, { quoted: msg });
     } finally {
+      // Nettoyage dans /tmp
       if (fs.existsSync(fichierMp3)) fs.unlinkSync(fichierMp3);
       if (fs.existsSync(fichierOgg)) fs.unlinkSync(fichierOgg);
     }
