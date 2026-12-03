@@ -30,7 +30,7 @@ async function demarrer() {
     version,
     auth: state,
     logger: pino({ level: 'silent' }),
-    browser: ['Ubuntu', 'Chrome', '20.0.04'],
+    browser: Browsers.androidPhone('Chrome'),
   })
 
   if (numero) {
