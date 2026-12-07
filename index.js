@@ -22,7 +22,8 @@ const filtre = (f) => (...a) => { const t = a.map(String).join(' '); if (/Closin
 console.info = filtre(console.info.bind(console))
 console.warn = filtre(console.warn.bind(console))
 console.error = filtre(console.error.bind(console))
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from '@whiskeysockets/baileys'
+import baileys from '@whiskeysockets/baileys';
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
 import pino from 'pino'
 import readline from 'readline'
 import fs from 'fs'
