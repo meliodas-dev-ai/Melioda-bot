@@ -5,15 +5,27 @@ export default {
   categorie: 'Media',
   desc: 'Débloquer une photo/vidéo à vue unique (Max 15Mo)',
   run: async ({ sock, jid, msg }) => {
-    // 1. On récupère le message cité ou actuel
+    // 1. On récupère le message cité
     const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const targetMessage = quoted ? quoted : msg.message;
 
     if (!targetMessage) return;
 
-    // 2. On déballe le conteneur "Vue unique"
-    const normalizedMessage = normalizeMessageContent(targetMessage);
-    if (!normalizedMessage) return;
+    // 2. On déballe le conteneur "Vue unique" de manière agressive
+    let normalizedMessage = normalizeMessageContent(targetMessage);
+    
+    // Parfois, le contenu est imbriqué plus profondément
+    if (normalizedMessage?.viewOnceMessageV2) {
+        normalizedMessage = normalizeMessageContent(normalizedMessage.viewOnceMessageV2.message);
+    } else if (normalizedMessage?.viewOnceMessageV2Extension) {
+        normalizedMessage = normalizeMessageContent(normalizedMessage.viewOnceMessageV2Extension.message);
+    } else if (normalizedMessage?.viewOnceMessage) {
+        normalizedMessage = normalizeMessageContent(normalizedMessage.viewOnceMessage.message);
+    }
+
+    if (!normalizedMessage) {
+       return await sock.sendMessage(jid, { text: "⚠️ Impossible de lire le contenu du message." }, { quoted: msg });
+    }
 
     const messageType = getContentType(normalizedMessage);
     const mediaTypes = ['imageMessage', 'videoMessage', 'audioMessage'];
@@ -23,13 +35,13 @@ export default {
     }
 
     try {
-      // 🛑 SÉCURITÉ ANTI-CRASH RENDER : Limite à 15 Mo
+      // 🛑 SÉCURITÉ ANTI-CRASH RENDER (Max 15 Mo)
       const fileSize = normalizedMessage[messageType]?.fileLength;
       if (fileSize && Number(fileSize) > 15 * 1024 * 1024) {
-        return await sock.sendMessage(jid, { text: "❌ Fichier trop lourd pour le serveur Render (Max 15 Mo)." }, { quoted: msg });
+        return await sock.sendMessage(jid, { text: "❌ Fichier trop lourd pour le serveur (Max 15 Mo)." }, { quoted: msg });
       }
 
-      // 3. On reconstruit un objet WAMessage complet (INDISPENSABLE pour trouver la mediaKey)
+      // 3. On reconstruit un objet WAMessage parfait pour le déchiffrement
       const fakeWAMessage = {
         key: {
           remoteJid: msg.key.remoteJid,
@@ -39,21 +51,25 @@ export default {
         message: normalizedMessage 
       };
 
-      // 4. Téléchargement du média
+      // 4. Téléchargement (Le paramètre reuploadRequest est crucial)
       const buffer = await downloadMediaMessage(
         fakeWAMessage,
         'buffer',
         {},
-        { logger: console, reuploadRequest: sock.updateMediaMessage }
+        { 
+            logger: console, 
+            reuploadRequest: sock.updateMediaMessage 
+        }
       );
 
       // 5. Renvoi normal
-      const type = messageType.replace('Message', ''); // ex: imageMessage -> image
+      const type = messageType.replace('Message', '');
       await sock.sendMessage(jid, { [type]: buffer }, { quoted: msg });
 
     } catch (e) {
       console.error("Erreur .vv:", e);
-      await sock.sendMessage(jid, { text: "❌ Impossible de traiter le média (déjà vu ou expiré)." }, { quoted: msg });
+      // On affiche l'erreur exacte pour comprendre si c'est toujours la clé qui manque
+      await sock.sendMessage(jid, { text: `❌ Impossible de traiter le média.\nRaison: ${e.message}` }, { quoted: msg });
     }
   },
 }
