@@ -14,24 +14,35 @@ export default {
 
       if (!target) return reply("⚠️ Réponds à une photo/vidéo vue unique avec .vv");
 
-      // Déballage récursif
-      let inner = target;
-      for (let i = 0; i < 4; i++) {
-        inner = normalizeMessageContent(inner);
-        if (!inner) break;
-        if (inner.viewOnceMessage) inner = inner.viewOnceMessage.message;
-        else if (inner.viewOnceMessageV2) inner = inner.viewOnceMessageV2.message;
-        else if (inner.viewOnceMessageV2Extension) inner = inner.viewOnceMessageV2Extension.message;
-        else break;
-      }
-      inner = normalizeMessageContent(inner);
-      if (!inner) return reply("⚠️ Contenu introuvable.");
+      // 1) On déblaie d'abord les wrappers viewOnce classiques
+      let inner = normalizeMessageContent(target);
+      if (inner?.viewOnceMessage) inner = normalizeMessageContent(inner.viewOnceMessage.message);
+      if (inner?.viewOnceMessageV2) inner = normalizeMessageContent(inner.viewOnceMessageV2.message);
+      if (inner?.viewOnceMessageV2Extension) inner = normalizeMessageContent(inner.viewOnceMessageV2Extension.message);
+
+      // 2) Si normalizeMessageContent a tout aplati, on reprend target brut
+      if (!inner) inner = target;
 
       const type = getContentType(inner);
-      if (!['imageMessage', 'videoMessage', 'audioMessage'].includes(type)) {
-        return reply("⚠️ Ce n'est pas un média à vue unique.");
+      if (!type || !['imageMessage', 'videoMessage', 'audioMessage'].includes(type)) {
+        return reply(`⚠️ Type non reconnu (${type || 'vide'}). Réponds bien à la photo "1" sans l'ouvrir.`);
       }
 
+      const media = inner[type];
+
+      // 3) On vérifie si c'est vraiment un viewOnce OU si le message a été cité directement
+      const isViewOnce = Boolean(
+        media?.viewOnce ||
+        target?.viewOnceMessage ||
+        target?.viewOnceMessageV2 ||
+        target?.viewOnceMessageV2Extension
+      );
+
+      if (!isViewOnce && !media?.url && !media?.directPath) {
+        return reply("⚠️ Ce message n'a plus de lien média (déjà ouvert ou expiré).");
+      }
+
+      // 4) Construction du fake message avec toutes les clés
       const fakeMsg = {
         key: {
           remoteJid: msg.key.remoteJid,
@@ -43,7 +54,6 @@ export default {
         messageTimestamp: Math.floor(Date.now() / 1000)
       };
 
-      // Timeout de 20s pour éviter de bloquer le bot
       const buffer = await Promise.race([
         downloadMediaMessage(
           fakeMsg,
@@ -57,7 +67,7 @@ export default {
       const mediaType = type.replace('Message', '');
       await sock.sendMessage(jid, {
         [mediaType]: buffer,
-        caption: inner[type]?.caption || ''
+        caption: media?.caption || ''
       }, { quoted: msg });
 
     } catch (e) {
