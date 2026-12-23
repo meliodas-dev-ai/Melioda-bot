@@ -8,14 +8,16 @@ export default {
     const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const targetMessage = quoted ? quoted : msg.message;
 
-    if (!targetMessage) return;
+    if (!targetMessage) {
+      return await sock.sendMessage(jid, { text: "⚠️ Répondez à un message à vue unique avec .vv" }, { quoted: msg });
+    }
 
-    // Déballage du conteneur "Vue unique"
+    // Déballage des différents conteneurs "Vue unique"
     let normalizedMessage = normalizeMessageContent(targetMessage);
     if (normalizedMessage?.viewOnceMessageV2) {
-        normalizedMessage = normalizeMessageContent(normalizedMessage.viewOnceMessageV2.message);
+      normalizedMessage = normalizeMessageContent(normalizedMessage.viewOnceMessageV2.message);
     } else if (normalizedMessage?.viewOnceMessageV2Extension) {
-        normalizedMessage = normalizeMessageContent(normalizedMessage.viewOnceMessageV2Extension.message);
+      normalizedMessage = normalizeMessageContent(normalizedMessage.viewOnceMessageV2Extension.message);
     }
 
     if (!normalizedMessage) return;
@@ -25,39 +27,50 @@ export default {
       return await sock.sendMessage(jid, { text: "⚠️ Répondez à une photo, vidéo ou audio à vue unique avec .vv" }, { quoted: msg });
     }
 
+    const mediaContent = normalizedMessage[messageType];
+
+    // Vérification : WhatsApp fournit-il encore le lien média ?
+    if (!mediaContent?.url && !mediaContent?.directPath) {
+      return await sock.sendMessage(jid, { 
+        text: "⚠️ Impossible de récupérer ce média : WhatsApp ne fournit plus le lien (message déjà ouvert ou expiré)." 
+      }, { quoted: msg });
+    }
+
     try {
-      const fileSize = normalizedMessage[messageType]?.fileLength;
+      const fileSize = mediaContent?.fileLength;
       if (fileSize && Number(fileSize) > 15 * 1024 * 1024) {
         return await sock.sendMessage(jid, { text: "❌ Fichier trop lourd (Max 15 Mo)." }, { quoted: msg });
       }
 
-      // Reconstruction EXACTE du message pour que reuploadRequest fonctionne
       const fakeWAMessage = {
         key: {
           remoteJid: msg.key.remoteJid,
           id: msg.message?.extendedTextMessage?.contextInfo?.stanzaId || msg.key.id,
           participant: msg.message?.extendedTextMessage?.contextInfo?.participant || msg.key.participant || msg.key.remoteJid
         },
-        message: normalizedMessage 
+        message: normalizedMessage
       };
 
-      // Téléchargement avec ré-upload forcé
       const buffer = await downloadMediaMessage(
         fakeWAMessage,
         'buffer',
         {},
-        { 
-            logger: console, 
-            // C'est cette ligne qui force WhatsApp à renvoyer le lien manquant
-            reuploadRequest: sock.updateMediaMessage 
+        {
+          logger: console,
+          reuploadRequest: sock.updateMediaMessage
         }
       );
 
       const type = messageType.replace('Message', '');
-      await sock.sendMessage(jid, { [type]: buffer }, { quoted: msg });
+      await sock.sendMessage(jid, { [type]: buffer, caption: mediaContent?.caption || '' }, { quoted: msg });
 
     } catch (e) {
       console.error("Erreur .vv:", e);
+      if (e.message?.includes('No valid media URL')) {
+        return await sock.sendMessage(jid, { 
+          text: "❌ Média introuvable : WhatsApp ne fournit plus le lien pour ce message à vue unique." 
+        }, { quoted: msg });
+      }
       await sock.sendMessage(jid, { text: `❌ Erreur: ${e.message}` }, { quoted: msg });
     }
   },
