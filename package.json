@@ -13,7 +13,7 @@
   "type": "module",
   "dependencies": {
     "@sefinek/google-tts-api": "^2.1.15",
-    "@whiskeysockets/baileys": "^6.7.18",
+    "@whiskeysockets/baileys": "^7.3.0",
     "express": "^5.3.0",
     "mongodb": "^7.7.0",
     "pino": "^10.4.0",
@@ -25,6 +25,6 @@
   },
   "allowScripts": {
     "protobufjs@7.6.6": true,
-    "@whiskeysockets/baileys@6.7.18": true
+    "@whiskeysockets/baileys@7.3.0": true
   }
 }
