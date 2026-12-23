@@ -5,11 +5,9 @@ import { downloadMediaMessage, normalizeMessageContent, getContentType } from '@
 const DOSSIER_VV = path.join(process.cwd(), 'cache_vv')
 try {
   if (!fs.existsSync(DOSSIER_VV)) fs.mkdirSync(DOSSIER_VV, { recursive: true })
-} catch (e) {
-  console.error('⚠️ Impossible de créer cache_vv:', e.message)
-}
+} catch (e) {}
 
-function deballerViewOnce(message) {
+function deballer(message) {
   let inner = normalizeMessageContent(message)
   if (!inner) return null
   for (let i = 0; i < 3; i++) {
@@ -21,29 +19,52 @@ function deballerViewOnce(message) {
   return normalizeMessageContent(inner)
 }
 
+function avecTimeout(promesse, ms = 10000) {
+  return Promise.race([
+    promesse,
+    new Promise((_, rej) => setTimeout(() => rej(new Error('Délai dépassé')), ms))
+  ])
+}
+
 export async function intercepterViewOnce(sock, m) {
   try {
-    if (!m?.message) return
-    const brut = JSON.stringify(m.message)
-    if (!m.key?.isViewOnce && !/viewOnce/i.test(brut)) return
+    if (!m?.message || !m.key?.id) return
+    const estVO = Boolean(
+      m.key?.isViewOnce ||
+      m.message?.viewOnceMessage ||
+      m.message?.viewOnceMessageV2 ||
+      m.message?.viewOnceMessageV2Extension ||
+      m.message?.imageMessage?.viewOnce ||
+      m.message?.videoMessage?.viewOnce ||
+      m.message?.audioMessage?.viewOnce
+    )
+    if (!estVO) return
 
-    console.log('🕵️ View-once détecté:', m.key.id, Object.keys(m.message))
-    const inner = deballerViewOnce(m.message)
+    console.log('🕵️ View-once détecté:', m.key.id)
+    const inner = deballer(m.message)
     if (!inner) return
-
     const type = getContentType(inner)
     if (!['imageMessage', 'videoMessage', 'audioMessage'].includes(type)) return
 
-    const buffer = await downloadMediaMessage(
-      { key: m.key, message: inner },
-      'buffer',
-      {},
-      { logger: console, reuploadRequest: sock.updateMediaMessage }
-    )
+    let buffer
+    try {
+      buffer = await avecTimeout(downloadMediaMessage(
+        m, 'buffer', {},
+        { logger: console, reuploadRequest: sock.updateMediaMessage?.bind(sock) }
+      ))
+    } catch {
+      buffer = await avecTimeout(downloadMediaMessage(
+        { key: m.key, message: inner }, 'buffer', {},
+        { logger: console, reuploadRequest: sock.updateMediaMessage?.bind(sock) }
+      ))
+    }
 
     const ext = type === 'imageMessage' ? 'jpg' : type === 'videoMessage' ? 'mp4' : 'ogg'
     fs.writeFileSync(path.join(DOSSIER_VV, `${m.key.id}.${ext}`), buffer)
-    fs.writeFileSync(path.join(DOSSIER_VV, `${m.key.id}.json`), JSON.stringify({ type, caption: inner[type]?.caption || '' }))
+    fs.writeFileSync(path.join(DOSSIER_VV, `${m.key.id}.json`), JSON.stringify({
+      type,
+      caption: inner[type]?.caption || ''
+    }))
     console.log('✅ View-once intercepté:', m.key.id)
   } catch (e) {
     console.error('❌ Erreur interception view-once:', e?.message)
@@ -60,10 +81,8 @@ export default {
       const quotedInfo = msg.message?.extendedTextMessage?.contextInfo
       const quoted = quotedInfo?.quotedMessage
       const stanzaId = quotedInfo?.stanzaId
-
       if (!stanzaId && !quoted) return reply("⚠️ Réponds à une photo/vidéo vue unique avec .vv")
 
-      // 1) Chercher dans le cache
       if (stanzaId) {
         const metaPath = path.join(DOSSIER_VV, `${stanzaId}.json`)
         if (fs.existsSync(metaPath)) {
@@ -78,35 +97,29 @@ export default {
         }
       }
 
-      // 2) Fallback : télécharger directement depuis le message cité
-      if (!quoted) return reply("⚠️ Ce média n'a pas été intercepté et aucun message cité n'est disponible.")
+      if (!quoted) return reply("⚠️ Média non intercepté et aucun message cité.")
 
-      const inner = deballerViewOnce(quoted)
+      const inner = deballer(quoted)
       if (!inner) return reply("⚠️ Contenu du message cité illisible.")
-
       const type = getContentType(inner)
       if (!['imageMessage', 'videoMessage', 'audioMessage'].includes(type)) {
         return reply(`⚠️ Ce n'est pas un média valide (${type || 'inconnu'}).`)
       }
 
-      const buffer = await Promise.race([
-        downloadMediaMessage(
-          {
-            key: {
-              remoteJid: msg.key.remoteJid,
-              id: stanzaId || msg.key.id,
-              participant: quotedInfo?.participant || msg.key.participant || msg.key.remoteJid,
-              fromMe: false
-            },
-            message: inner,
-            messageTimestamp: Math.floor(Date.now() / 1000)
+      const buffer = await avecTimeout(downloadMediaMessage(
+        {
+          key: {
+            remoteJid: msg.key.remoteJid,
+            id: stanzaId || msg.key.id,
+            participant: quotedInfo?.participant || msg.key.participant || msg.key.remoteJid,
+            fromMe: false
           },
-          'buffer',
-          {},
-          { logger: console, reuploadRequest: sock.updateMediaMessage }
-        ),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('Délai dépassé (20s)')), 20000))
-      ])
+          message: inner,
+          messageTimestamp: Math.floor(Date.now() / 1000)
+        },
+        'buffer', {},
+        { logger: console, reuploadRequest: sock.updateMediaMessage?.bind(sock) }
+      ))
 
       const ext = type === 'imageMessage' ? 'jpg' : type === 'videoMessage' ? 'mp4' : 'ogg'
       if (stanzaId) {
@@ -118,7 +131,6 @@ export default {
 
       const mediaType = type.replace('Message', '')
       await sock.sendMessage(jid, { [mediaType]: buffer, caption: inner[type]?.caption || '' }, { quoted: msg })
-
     } catch (e) {
       console.error("Erreur .vv:", e?.message)
       await reply(`❌ Impossible de récupérer le média : ${e?.message || 'inconnue'}`)
