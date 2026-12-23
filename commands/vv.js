@@ -1,9 +1,14 @@
 import fs from 'fs'
 import path from 'path'
+import os from 'os'
 import { downloadMediaMessage, normalizeMessageContent, getContentType } from '@whiskeysockets/baileys'
 
-const DOSSIER_VV = './cache_vv'
-if (!fs.existsSync(DOSSIER_VV)) fs.mkdirSync(DOSSIER_VV, { recursive: true })
+const DOSSIER_VV = path.join(os.tmpdir(), 'cache_vv')
+try {
+  if (!fs.existsSync(DOSSIER_VV)) fs.mkdirSync(DOSSIER_VV, { recursive: true })
+} catch (e) {
+  console.error('⚠️ Impossible de créer cache_vv:', e.message)
+}
 
 export async function intercepterViewOnce(sock, m) {
   try {
