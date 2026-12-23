@@ -5,46 +5,51 @@ export default {
   categorie: 'Media',
   desc: 'Débloquer une photo/vidéo à vue unique',
   run: async ({ sock, jid, msg }) => {
-    const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
-    const targetMessage = quoted ? quoted : msg.message;
+    const quotedInfo = msg.message?.extendedTextMessage?.contextInfo;
+    const quoted = quotedInfo?.quotedMessage;
+    const target = quoted ? quoted : msg.message;
 
-    if (!targetMessage) {
-      return await sock.sendMessage(jid, { text: "⚠️ Répondez à une photo/vidéo à vue unique avec .vv" }, { quoted: msg });
+    if (!target) {
+      return await sock.sendMessage(jid, { text: "⚠️ Réponds à une photo/vidéo vue unique avec .vv" }, { quoted: msg });
     }
 
-    // On déballe tous les conteneurs possibles
-    let normalized = normalizeMessageContent(targetMessage);
-    if (normalized?.viewOnceMessageV2) normalized = normalizeMessageContent(normalized.viewOnceMessageV2.message);
-    if (normalized?.viewOnceMessageV2Extension) normalized = normalizeMessageContent(normalized.viewOnceMessageV2Extension.message);
-    if (normalized?.viewOnceMessage) normalized = normalizeMessageContent(normalized.viewOnceMessage.message);
+    // Déballage complet (toutes les versions de view-once)
+    let inner = target;
+    for (let i = 0; i < 3; i++) {
+      inner = normalizeMessageContent(inner);
+      if (!inner) break;
+      if (inner.viewOnceMessage) inner = inner.viewOnceMessage.message;
+      else if (inner.viewOnceMessageV2) inner = inner.viewOnceMessageV2.message;
+      else if (inner.viewOnceMessageV2Extension) inner = inner.viewOnceMessageV2Extension.message;
+      else break;
+    }
+    inner = normalizeMessageContent(inner);
 
-    if (!normalized) {
-      return await sock.sendMessage(jid, { text: "⚠️ Impossible de lire ce message." }, { quoted: msg });
+    if (!inner) {
+      return await sock.sendMessage(jid, { text: "⚠️ Contenu introuvable." }, { quoted: msg });
     }
 
-    const messageType = getContentType(normalized);
-    if (!['imageMessage', 'videoMessage', 'audioMessage'].includes(messageType)) {
-      return await sock.sendMessage(jid, { text: "⚠️ Répondez à une photo, vidéo ou audio à vue unique avec .vv" }, { quoted: msg });
+    const type = getContentType(inner);
+    if (!['imageMessage', 'videoMessage', 'audioMessage'].includes(type)) {
+      return await sock.sendMessage(jid, { text: "⚠️ Ce n'est pas un média à vue unique." }, { quoted: msg });
     }
-
-    const media = normalized[messageType];
 
     try {
-      // Construction d'un faux message complet avec toutes les clés nécessaires pour le déchiffrement
-      const fakeWAMessage = {
+      // Construction du message avec les clés complètes du message cité
+      const fakeMsg = {
         key: {
           remoteJid: msg.key.remoteJid,
-          id: msg.message?.extendedTextMessage?.contextInfo?.stanzaId || msg.key.id,
-          participant: msg.message?.extendedTextMessage?.contextInfo?.participant || msg.key.participant || msg.key.remoteJid,
+          id: quotedInfo?.stanzaId || msg.key.id,
+          participant: quotedInfo?.participant || msg.key.participant || msg.key.remoteJid,
           fromMe: false
         },
-        message: normalized,
+        message: inner,
         messageTimestamp: Math.floor(Date.now() / 1000)
       };
 
-      // On tente le téléchargement avec reuploadRequest (demande au serveur de renvoyer le média)
+      // Téléchargement avec reuploadRequest (force WhatsApp à renvoyer l'URL)
       const buffer = await downloadMediaMessage(
-        fakeWAMessage,
+        fakeMsg,
         'buffer',
         {},
         {
@@ -53,39 +58,17 @@ export default {
         }
       );
 
-      const type = messageType.replace('Message', ''); // imageMessage -> image
+      const mediaType = type.replace('Message', '');
       await sock.sendMessage(jid, {
-        [type]: buffer,
-        caption: media?.caption || ''
+        [mediaType]: buffer,
+        caption: inner[type]?.caption || ''
       }, { quoted: msg });
 
     } catch (e) {
       console.error("Erreur .vv:", e?.message);
-      
-      // Deuxième tentative : parfois le message cité est incomplet, on essaie avec le message original
-      try {
-        if (quoted && msg.message) {
-          const retryMsg = {
-            key: msg.key,
-            message: quoted,
-            messageTimestamp: Math.floor(Date.now() / 1000)
-          };
-          const buffer2 = await downloadMediaMessage(
-            retryMsg,
-            'buffer',
-            {},
-            { logger: console, reuploadRequest: sock.updateMediaMessage }
-          );
-          const type2 = messageType.replace('Message', '');
-          return await sock.sendMessage(jid, { [type2]: buffer2, caption: media?.caption || '' }, { quoted: msg });
-        }
-      } catch (e2) {
-        console.error("Erreur .vv (retry):", e2?.message);
-      }
-
       await sock.sendMessage(jid, {
-        text: `❌ Impossible de récupérer le média : ${e?.message || 'lien expiré'}`
+        text: `❌ Impossible de récupérer le média : ${e?.message || 'erreur inconnue'}`
       }, { quoted: msg });
     }
-  },
+  }
 };
