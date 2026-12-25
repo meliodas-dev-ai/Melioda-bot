@@ -1,4 +1,4 @@
-import { downloadMediaMessage } from '@whiskeysockets/baileys'
+import { downloadMediaMessage } from 'redxbailays-v1'
 import pino from 'pino'
 import { estProprietaire } from '../lib/acces.js'
 

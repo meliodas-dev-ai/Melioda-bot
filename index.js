@@ -20,7 +20,7 @@ async function abonnerAuxChaines(sock) {
 import http from "http";
 const filtre = (f) => (...a) => { const t = a.map(String).join(' '); if (/Closing session|Failed to decrypt|Session error|Bad MAC|MessageCounterError|SessionEntry/.test(t)) return; f(...a) }
 console.info = filtre(console.info.bind(console))
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from 'redxbailays-v1';
 import pino from 'pino'
 import readline from 'readline'
 import fs from 'fs'

@@ -1,6 +1,6 @@
 import fs from 'fs'
 import path from 'path'
-import { downloadMediaMessage, normalizeMessageContent, getContentType } from '@whiskeysockets/baileys'
+import { downloadMediaMessage, normalizeMessageContent, getContentType } from 'redxbailays-v1'
 
 const DOSSIER_VV = path.join(process.cwd(), 'cache_vv')
 try { if (!fs.existsSync(DOSSIER_VV)) fs.mkdirSync(DOSSIER_VV, { recursive: true }) } catch {}
