@@ -5,5 +5,6 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY . .
+RUN node patch-newsletter.cjs
 RUN node patch-redx.cjs
 CMD ["node", "server.js"]
