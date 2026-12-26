@@ -87,7 +87,7 @@ export default {
     try {
       image = fs.readFileSync('assets/channel.jpg')
     } catch {}
-    if (image) await sock.sendMessage(jid, { image, caption: t, mentions, sendBrut: true })
-    else await sock.sendMessage(jid, { text: t, mentions, sendBrut: true })
+    if (image) await sock.sendMessage(jid, { image, caption: t, mentions, sendBrut: true, avecChaine: true })
+    else await sock.sendMessage(jid, { text: t, mentions, sendBrut: true, avecChaine: true })
   },
 }
