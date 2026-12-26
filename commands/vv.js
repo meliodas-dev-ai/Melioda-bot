@@ -1,18 +1,19 @@
 import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import { downloadMediaMessage, normalizeMessageContent, getContentType } from 'redxbailays-v1'
 
-const DOSSIER_VV = path.join(process.cwd(), 'cache_vv')
-try { if (!fs.existsSync(DOSSIER_VV)) fs.mkdirSync(DOSSIER_VV, { recursive: true }) } catch {}
+const DOSSIER_VV = path.join(os.tmpdir(), 'cache_vv')
+try { fs.mkdirSync(DOSSIER_VV, { recursive: true }) } catch (e) { console.log('⚠️ mkdir vv:', e.message) }
+if (!global.__vvCache) global.__vvCache = new Map()
 
 function deballer(message) {
   let inner = normalizeMessageContent(message)
   if (!inner) return null
-  for (let i = 0; i < 4; i++) {
-    if (inner.viewOnceMessage) inner = normalizeMessageContent(inner.viewOnceMessage.message)
-    else if (inner.viewOnceMessageV2) inner = normalizeMessageContent(inner.viewOnceMessageV2.message)
-    else if (inner.viewOnceMessageV2Extension) inner = normalizeMessageContent(inner.viewOnceMessageV2Extension.message)
-    else if (inner.ephemeralMessage) inner = normalizeMessageContent(inner.ephemeralMessage.message)
+  for (let i = 0; i < 3; i++) {
+    if (inner?.viewOnceMessage) inner = normalizeMessageContent(inner.viewOnceMessage.message)
+    else if (inner?.viewOnceMessageV2) inner = normalizeMessageContent(inner.viewOnceMessageV2.message)
+    else if (inner?.viewOnceMessageV2Extension) inner = normalizeMessageContent(inner.viewOnceMessageV2Extension.message)
     else break
   }
   return normalizeMessageContent(inner)
@@ -47,17 +48,25 @@ export async function intercepterViewOnce(sock, m) {
         { key: m.key, message: inner },
         'buffer',
         {},
-        { logger: console, reuploadRequest: sock.updateMediaMessage ? sock.updateMediaMessage.bind(sock) : undefined }
+        { logger: console, reuploadRequest: sock.updateMediaMessage?.bind(sock) }
       ),
       10000
     )
 
     const ext = type === 'imageMessage' ? 'jpg' : type === 'videoMessage' ? 'mp4' : 'ogg'
-    fs.writeFileSync(path.join(DOSSIER_VV, `${m.key.id}.${ext}`), buffer)
-    fs.writeFileSync(path.join(DOSSIER_VV, `${m.key.id}.json`), JSON.stringify({
-      type,
-      caption: inner[type]?.caption || ''
-    }))
+    const meta = { type, caption: inner[type]?.caption || '' }
+
+    // 1) Sauvegarde en mémoire (fiable même si disque bloqué)
+    global.__vvCache.set(m.key.id, { ...meta, buffer })
+
+    // 2) Sauvegarde sur disque dans /tmp
+    try {
+      fs.writeFileSync(path.join(DOSSIER_VV, `${m.key.id}.${ext}`), buffer)
+      fs.writeFileSync(path.join(DOSSIER_VV, `${m.key.id}.json`), JSON.stringify(meta))
+    } catch (e) {
+      console.log('⚠️ Écriture cache vv:', e.message)
+    }
+
     console.log('✅ View-once sauvegardé:', m.key.id)
   } catch (e) {
     console.error('❌ Interception vv:', e?.message)
@@ -76,6 +85,14 @@ export default {
       const id = qInfo?.stanzaId
       if (!quoted && !id) return reply('⚠️ Réponds à une photo/vidéo à vue unique avec .vv')
 
+      // 1) Cache mémoire
+      if (id && global.__vvCache?.has(id)) {
+        const c = global.__vvCache.get(id)
+        const mType = c.type.replace('Message', '')
+        return await sock.sendMessage(jid, { [mType]: c.buffer, caption: c.caption || '' }, { quoted: msg })
+      }
+
+      // 2) Cache disque /tmp
       if (id) {
         const metaPath = path.join(DOSSIER_VV, `${id}.json`)
         if (fs.existsSync(metaPath)) {
@@ -90,7 +107,8 @@ export default {
         }
       }
 
-      if (!quoted) return reply('⚠️ Média non intercepté à la réception.')
+      // 3) Fallback direct (si le message cité a encore le lien)
+      if (!quoted) return reply("⚠️ Ce média n'a pas été intercepté à sa réception.")
       const inner = deballer(quoted)
       if (!inner) return reply('⚠️ Message cité illisible.')
       const type = getContentType(inner)
@@ -112,9 +130,8 @@ export default {
           },
           'buffer',
           {},
-          { logger: console, reuploadRequest: sock.updateMediaMessage ? sock.updateMediaMessage.bind(sock) : undefined }
-        ),
-        10000
+          { logger: console, reuploadRequest: sock.updateMediaMessage?.bind(sock) }
+        )
       )
 
       const mType = type.replace('Message', '')
