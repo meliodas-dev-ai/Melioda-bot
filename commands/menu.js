@@ -36,7 +36,16 @@ export default {
     const connus = new Set(categories.flatMap((c) => c[2]))
     const autres = noms.filter((n) => !connus.has(n)).sort()
     const cats = autres.length ? [...categories, ['✨', 'OTHERS', autres]] : categories
-    const present = (liste) => liste.filter((n) => noms.includes(n)).sort()
+    const present = (liste) => liste.filter((n) => {
+      if (noms.includes(n)) return true
+      if (/^gpt\d+$/.test(n) && noms.includes('gpt')) return true
+      return false
+    }).sort((a, b) => {
+      const na = Number((a.match(/^gpt(\d+)$/) || [])[1] || 0)
+      const nb = Number((b.match(/^gpt(\d+)$/) || [])[1] || 0)
+      if (na && nb) return na - nb
+      return a.localeCompare(b)
+    })
     const p = config.prefix
 
     const tape = String(nom || '').toLowerCase()
