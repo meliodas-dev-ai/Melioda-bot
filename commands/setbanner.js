@@ -1,5 +1,5 @@
 import fs from 'fs'
-import { downloadMediaMessage } from 'redxbailays-v1'
+import { downloadMediaMessage } from '@tristancage/baileys'
 import pino from 'pino'
 
 export default {

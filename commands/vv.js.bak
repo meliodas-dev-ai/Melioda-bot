@@ -1,4 +1,4 @@
-import { downloadMediaMessage, normalizeMessageContent, getContentType } from 'redxbailays-v1';
+import { downloadMediaMessage, normalizeMessageContent, getContentType } from '@tristancage/baileys';
 
 export default {
   nom: 'vv',
