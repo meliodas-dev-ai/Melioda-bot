@@ -1,6 +1,6 @@
 import fs from 'fs'
-import { police, policeGras } from '../lib/police.js'
-import { lire, ecrire } from '../lib/db.js'
+import { stylePro } from '../lib/stylePro.js'
+import { lire } from '../lib/db.js'
 import { categories } from '../lib/categories.js'
 
 const SOUS = [
@@ -19,11 +19,19 @@ const SYNONYMES = {
   groups: 'group', games: 'game', fun: 'game', time: 'date', sticker: 'media', stickers: 'media',
   admin: 'owner', bot: 'info', users: 'user',
 }
+const PIED = ['> ⚡ ᴘᴏᴡᴇʀᴇᴅ ʙʏ', '> 𒋲 𝐌𝚵𝐋𝐈𝐎𝐃𝚫𝐒 𝐃𝚵𝐕 ⚡ 𝐓𝚵𝐂𝐇  ©']
+
+function bloc(icone, titre, commandes) {
+  const corps = commandes
+    .map((c, i) => `${i === commandes.length - 1 ? '┗' : '┣'}⸙ ${stylePro(c)}`)
+    .join('\n')
+  return `╭━━━⟢〔 ${icone} *${stylePro(titre)}* 〕\n┃\n${corps}\n╰━━━━━━━━━━━━━━━━━━━━━━\n\n`
+}
 
 export default {
   nom: 'menu',
   alias: ['commands', 'groupmenu', 'usermenu', 'toolsmenu', 'searchmenu', 'gamemenu', 'textmenu', 'datemenu', 'mediamenu', 'infomenu', 'ownermenu', 'allmenu'],
-  run: async ({ sock, jid, msg, commandes, config, args, nom }) => {
+  run: async ({ sock, jid, commandes, config, args, nom }) => {
     const noms = [...new Set([...commandes.values()].map((c) => c.nom))]
     const connus = new Set(categories.flatMap((c) => c[2]))
     const autres = noms.filter((n) => !connus.has(n)).sort()
@@ -38,37 +46,29 @@ export default {
     else cle = String(args[0] || '').toLowerCase()
     cle = SYNONYMES[cle] || cle
 
-    if (msg.key.fromMe && msg.pushName && lire('nomProprietaire', null) !== msg.pushName) {
-      ecrire('nomProprietaire', msg.pushName)
-    }
-    const proprietaire = String(lire('nomProprietaire', null) || sock.user?.name || 'UTILISATEUR').toUpperCase()
-    const mode = lire('mode', {}).prive ? 'SELF' : 'PUBLIC'
+    const numero = String(sock.user?.id || '').split(':')[0]
+    const mentions = numero ? [numero + '@s.whatsapp.net'] : []
+    const prive = lire('mode', {}).prive
 
-    const ligne = (etiquette, valeur) => `╟─⟢ ${policeGras(etiquette.padEnd(8))}: ${valeur}\n`
-    let t = `╔═══〔 𖤐 ${police('MELIODAS')} MD 𖤐 〕═══╗\n║\n`
-    t += ligne('USER', policeGras(proprietaire))
-    t += ligne('MODE', policeGras(mode))
-    t += ligne('PREFIX', p)
-    t += ligne('VERSION', policeGras(String(config.version)))
-    t += ligne('COMMANDS', policeGras(String(noms.length)))
-    t += `║\n╚════════════════════════╝\n\n`
+    let t = '╭─⧼ *𝐌ᴇʟɪᴏᴅᴀs ᴍᴇɴᴜ* ⧽──┈⊷\n'
+    t += `│◈├─⋄ 𝙱𝙾𝚃       : 🤖 *𝐌ᴇʟɪᴏᴅᴀs 𝐌ᴅ*\n`
+    t += `│◈├─⋄ 𝚄𝚂𝙴𝚁      : ${numero ? '@' + numero : 'UTILISATEUR'}\n`
+    t += '│◈├─⋄ 𝚂𝚃𝙰𝚃𝚄𝚂  : 𝙾𝙽𝙻𝙸𝙽𝙴\n'
+    t += '│◈├─⋄ 𝚅𝙴𝚁𝚂𝙸𝙾𝙽  : 𝚅𝟷.𝟶\n'
+    t += `│◈├─⋄ 𝙼𝙾𝘿𝙴      : ${prive ? '𝙿𝚁𝙸𝚅𝙰𝚃𝙴' : '𝙿𝚄𝙱𝙻𝙸𝙲'}\n`
+    t += `│◈├─⋄ 𝙿𝚁𝙴𝙵𝙸𝚇   : ${p}\n`
+    t += '╰─────\n  \n'
 
-    const liste = (icone, titre, lignes) =>
-      `╭━━━⟢〔 ${icone} ${policeGras(titre)} 〕\n┃\n${lignes
-        .map((l, i) => `${i === lignes.length - 1 ? '┗' : '┣'}⸙ ${l}`)
-        .join('\n')}\n╰━━━━━━━━━━━━━━━━━━━━━━\n\n`
-
-    const bloc = ([icone, titre, noms2]) => {
-      const l = present(noms2)
-      return l.length ? liste(icone, titre, l.map((n) => p + n)) : ''
-    }
-
-    const sous = SOUS.find(([k]) => k === cle)
     if (cle === 'all') {
-      for (const c of cats) t += bloc(c)
-    } else if (sous) {
-      const c = cats.find((x) => x[1] === sous[1])
-      t += (c && bloc(c)) || `⚠️ ${policeGras('AUCUNE COMMANDE ICI')}\n\n`
+      for (const c of cats) {
+        const l = present(c[2]).map((n) => p + n)
+        if (l.length) t += bloc(c[0], c[1], l)
+      }
+    } else if (SOUS.find(([k]) => k === cle)) {
+      const titre = SOUS.find(([k]) => k === cle)[1]
+      const c = cats.find((x) => x[1] === titre)
+      const l = c ? present(c[2]).map((n) => p + n) : []
+      t += l.length ? bloc(c[0], c[1], l) : `⚠️ *${stylePro('AUCUNE COMMANDE ICI')}*\n\n`
     } else {
       const lignes = []
       for (const n of ['ping', 'pair']) if (noms.includes(n)) lignes.push(p + n)
@@ -78,19 +78,16 @@ export default {
       }
       if (noms.includes('stymenu')) lignes.push(`${p}stymenu`)
       lignes.push(`${p}allmenu`)
-      t += liste('📂', 'MAIN MENU', lignes)
+      t += bloc('📂', 'MAIN MENU', lignes)
     }
 
-    t += `╔════════════════════════╗\n║\n`
-    t += `║  ⸙ ${policeGras('POWERED BY')}\n║  ⟢ ${policeGras('MELIODAS DEV TECH')}\n║\n`
-    t += `║ 〔 ${policeGras('LA PUISSANCE SE FORGE')} 〕\n║\n`
-    t += `╚═══════⟢ ${policeGras('MD')} ⟣═══════╝`
+    t += PIED.join('\n')
 
     let image
     try {
       image = fs.readFileSync('assets/channel.jpg')
     } catch {}
-    if (image) await sock.sendMessage(jid, { image, caption: t })
-    else await sock.sendMessage(jid, { text: t })
+    if (image) await sock.sendMessage(jid, { image, caption: t, mentions, sendBrut: true })
+    else await sock.sendMessage(jid, { text: t, mentions, sendBrut: true })
   },
 }
