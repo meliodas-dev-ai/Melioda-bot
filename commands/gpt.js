@@ -64,7 +64,7 @@ async function appelerIA(question, mode) {
       Authorization: `Bearer ${apiKey}`
     },
     body: JSON.stringify({
-      model: 'gpt-oss-20b',
+      model: 'openai/gpt-oss-20b',
       messages: [
         { role: 'system', content: conf.sys },
         { role: 'user', content: question }
