@@ -103,9 +103,9 @@ export default {
       }
 
       // 3) Fallback direct
-      if (!quoted) return reply("`⚠️ ${t('vv_introuvable')}`")
+      if (!quoted) return reply(`⚠️ ${t("vv_introuvable")}`)
       const inner = deballer(quoted)
-      if (!inner) return reply('⚠️ Message cité illisible.')
+      if (!inner) return reply(`⚠️ ${t('erreur')}`)
       const type = getContentType(inner)
       if (!['imageMessage', 'videoMessage', 'audioMessage'].includes(type)) {
         return reply("⚠️ Ce n'est pas un média à vue unique.")
