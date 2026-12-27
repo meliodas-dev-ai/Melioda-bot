@@ -53,7 +53,7 @@ const COMPORTEMENTS = {
 
 async function appelerIA(question, mode) {
   const apiKey = process.env.GROQ_API_KEY
-  if (!apiKey) throw new Error(`${t('__TRAD__Q2zDqSBHUk9RX0FQSV9LRVkgbWFucXVhbnRlIGRhbnMgSG9zdGxlc3M=__')}`)
+  if (!apiKey) throw new Error('Clé GROQ_API_KEY manquante dans Hostless')
 
   const conf = COMPORTEMENTS[mode] || COMPORTEMENTS[1]
 
@@ -113,7 +113,7 @@ export default {
       console.error(`❌ Erreur .gpt${mode} :`, e?.message)
       await sock.sendMessage(
         jid,
-        { text: `❌ ${t('__TRAD__SUEgaW5kaXNwb25pYmxl__')} : ${e?.message || 'erreur inconnue'}` },
+        { text: `❌ IA indisponible : ${e?.message || 'erreur inconnue'}` },
         { quoted: msg }
       ).catch(() => {})
     }

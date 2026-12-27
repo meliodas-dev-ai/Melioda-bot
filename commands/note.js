@@ -1,5 +1,4 @@
 import { lire, ecrire } from '../lib/db.js'
-import { t } from '../lib/langue.js'
 
 export default {
   nom: 'note',
@@ -8,7 +7,7 @@ export default {
   run: async ({ sock, jid, msg, args }) => {
     const liste = Array.isArray(args) ? args : String(args || '').split(/\s+/).filter(Boolean)
     if (liste.length < 2) {
-      return sock.sendMessage(jid, { text: `⚠️ ${t('__TRAD__VXNhZ2UgOg==__')} .note <nom> <contenu>` }, { quoted: msg })
+      return sock.sendMessage(jid, { text: '⚠️ Usage : .note <nom> <contenu>' }, { quoted: msg })
     }
     const nomNote = liste[0].toLowerCase()
     const contenu = liste.slice(1).join(' ')

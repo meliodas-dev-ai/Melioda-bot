@@ -6,8 +6,6 @@ import { promisify } from 'util';
 
 const execAsync = promisify(exec);
 
-import { t } from '../lib/langue.js'
-
 export default {
   nom: 'tts',
   categorie: 'Media',
@@ -15,7 +13,7 @@ export default {
   run: async ({ sock, jid, msg, args }) => {
     const texte = args.join(' ');
     if (!texte) {
-      return await sock.sendMessage(jid, { text: `${t('tts_usage')}` }, { quoted: msg });
+      return await sock.sendMessage(jid, { text: "⚠️ Usage: .tts Bonjour comment ça va ?" }, { quoted: msg });
     }
 
     const timestamp = Date.now();
@@ -58,7 +56,7 @@ export default {
       const audioBuffer = fs.readFileSync(fichierOgg);
       await sock.sendMessage(jid, { 
         audio: audioBuffer, 
-        mimetype: langue() === 'en' ? 'audio/mp4' : 'audio/mp4',
+        mimetype: 'audio/mp4',
         ptt: false 
       }, { quoted: msg });
 

@@ -1,5 +1,4 @@
 import { controleAdmin, estAdmin } from '../lib/groupe.js'
-import { t } from '../lib/langue.js'
 
 const enCours = new Map()
 const TAILLE_LOT = 20
@@ -26,7 +25,7 @@ export default {
 
     const nouvelEtat = { stop: false }
     enCours.set(jid, nouvelEtat)
-    await envoyer(`🧹 Purge lancée : ${total} ${t('__TRAD__bWVtYnJlKHMp__')}, par lots de ${TAILLE_LOT} toutes les ${PAUSE_MS / 1000} s.`)
+    await envoyer(`🧹 Purge lancée : ${total} membre(s), par lots de ${TAILLE_LOT} toutes les ${PAUSE_MS / 1000} s.`)
 
     let retires = 0
     let erreurs = 0
@@ -76,9 +75,9 @@ export default {
       restants = m.participants.filter((p) => !estAdmin(p)).length
     } catch {}
 
-    if (raison) return envoyer(`⚠️ Purge interrompue : ${raison}.\n${retires} ${t('__TRAD__bWVtYnJlKHMp__')} retiré(s)${restants === null ? '' : `, ${restants} restant(s)`}.`)
-    if (nouvelEtat.stop) return envoyer(`🛑 Purge arrêtée : ${retires} ${t('__TRAD__bWVtYnJlKHMp__')} retiré(s)${restants === null ? '' : `, ${restants} restant(s)`}.`)
-    if (restants === 0) return envoyer(`✅ Purge terminée : ${retires} ${t('__TRAD__bWVtYnJlKHMp__')} retiré(s). Il ne reste que les administrateurs.`)
-    return envoyer(`✅ Purge terminée : ${retires} ${t('__TRAD__bWVtYnJlKHMp__')} retiré(s)${restants === null ? '' : `, ${restants} restant(s)`}.`)
+    if (raison) return envoyer(`⚠️ Purge interrompue : ${raison}.\n${retires} membre(s) retiré(s)${restants === null ? '' : `, ${restants} restant(s)`}.`)
+    if (nouvelEtat.stop) return envoyer(`🛑 Purge arrêtée : ${retires} membre(s) retiré(s)${restants === null ? '' : `, ${restants} restant(s)`}.`)
+    if (restants === 0) return envoyer(`✅ Purge terminée : ${retires} membre(s) retiré(s). Il ne reste que les administrateurs.`)
+    return envoyer(`✅ Purge terminée : ${retires} membre(s) retiré(s)${restants === null ? '' : `, ${restants} restant(s)`}.`)
   },
 }

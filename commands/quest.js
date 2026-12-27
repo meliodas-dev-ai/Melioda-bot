@@ -2,7 +2,7 @@ const quetes = [
   'Trouver trois objets dans le groupe.',
   'Poser une question intéressante.',
   'Partager un fait utile.',
-  `${t('__TRAD__QWlkZQ==__')}r quelqu’un à résoudre un petit problème.`,
+  'Aider quelqu’un à résoudre un petit problème.',
 ]
 export default {
   nom: 'quest',

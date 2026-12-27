@@ -7,7 +7,7 @@ export default {
   run: async ({ sock, jid, msg, args }) => {
     const liste = Array.isArray(args) ? args : String(args || '').split(/\s+/).filter(Boolean)
     if (liste.length < 2) {
-      return sock.sendMessage(jid, { text: `⚠️ ${t('__TRAD__VXNhZ2UgOg==__')} .remind <durée> <texte>\nExemple : .remind 10m Appeler Paul` }, { quoted: msg })
+      return sock.sendMessage(jid, { text: '⚠️ Usage : .remind <durée> <texte>\nExemple : .remind 10m Appeler Paul' }, { quoted: msg })
     }
     const dureeTxt = liste[0].toLowerCase()
     const match = dureeTxt.match(/^(\d+)([smhj])$/)

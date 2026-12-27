@@ -5,7 +5,7 @@ export default {
     const texte =
       `🤖 *${config.nomBot}*\n\n` +
       `Version : ${config.version}\n` +
-      `${t('__TRAD__UHLDqWZpeGU=__')} : ${config.prefix}\n` +
+      `Préfixe : ${config.prefix}\n` +
       `Commandes : ${total}\n` +
       `Développeur : ${config.developpeur}\n\n` +
       `${config.signature}\n${config.devise}`

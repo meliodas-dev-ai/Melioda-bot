@@ -103,12 +103,12 @@ export default {
       }
 
       // 3) Fallback direct
-      if (!quoted) return reply(`⚠️ ${t("vv_introuvable")}`)
+      if (!quoted) return reply("`⚠️ ${t('vv_introuvable')}`")
       const inner = deballer(quoted)
-      if (!inner) return reply(`⚠️ ${t('erreur')}`)
+      if (!inner) return reply('⚠️ Message cité illisible.')
       const type = getContentType(inner)
       if (!['imageMessage', 'videoMessage', 'audioMessage'].includes(type)) {
-        return reply("⚠️ ${t('__TRAD__Q2Ugbidlc3QgcGFzIHVuIG3DqWRpYSDDoCB2dWUgdW5pcXVlLg==__')}")
+        return reply("⚠️ Ce n'est pas un média à vue unique.")
       }
 
       const buf = await downloadMediaMessage(
@@ -134,7 +134,7 @@ export default {
       }, { quoted: msg })
     } catch (e) {
       console.error('Erreur .vv:', e?.message)
-      await reply(`❌ ${t('__TRAD__SW1wb3NzaWJsZSBkZSByw6ljdXDDqXJlciBsZSBtw6lkaWE=__')} : ${e?.message || 'inconnue'}`)
+      await reply(`❌ Impossible de récupérer le média : ${e?.message || 'inconnue'}`)
     }
   }
 }

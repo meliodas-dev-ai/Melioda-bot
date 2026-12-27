@@ -1,5 +1,4 @@
 import { estProprietaire } from '../lib/acces.js'
-import { t } from '../lib/langue.js'
 import { nombreConnectes } from '../lib/gestionnaire.js'
 import { lire } from '../lib/db.js'
 
@@ -16,7 +15,7 @@ export default {
         `Commandes : ${total}\n` +
         `Comptes connectés : ${nombreConnectes()}\n` +
         `Utilisateurs bannis : ${lire('bannis', []).length}\n` +
-        `${t('__TRAD__TW9kZQ==__')} : ${lire('mode', {}).prive ? 'privé' : 'public'}\n` +
+        `Mode : ${lire('mode', {}).prive ? 'privé' : 'public'}\n` +
         `Maintenance : ${lire('maintenance', {}).actif ? 'oui' : 'non'}\n` +
         `En ligne depuis : ${h} h ${m} min`,
     })
