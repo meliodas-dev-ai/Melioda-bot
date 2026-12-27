@@ -1,94 +1,87 @@
-import fs from 'fs'
-import os from 'os'
-import path from 'path'
-import { execFile } from 'child_process'
-import { promisify } from 'util'
-
-const execFileAsync = promisify(execFile)
-
-const INVIDIOUS = [
-  'https://inv.nadeko.net',
-  'https://invidious.nerdvpn.de',
-  'https://invidious.f5.si',
-  'https://inv.tux.pizza'
+const APIS = [
+  // 1) FAK LABS
+  async (videoUrl) => {
+    const rep = await fetch(`https://yt-dl-api.faizankhichi.me/?url=${encodeURIComponent(videoUrl)}&format=mp3&quality=128`, { signal: AbortSignal.timeout(20000) })
+    const d = await rep.json()
+    return d?.downloadUrl || d?.directUrl
+  },
+  // 2) Teddy Tech / Nexray
+  async (videoUrl) => {
+    const rep = await fetch(`https://api.nexray.eu.cc/download/youtube/audio?url=${encodeURIComponent(videoUrl)}`, { signal: AbortSignal.timeout(20000) })
+    const d = await rep.json()
+    return d?.url || d?.downloadUrl || d?.link || d?.data?.url
+  },
+  // 3) TeamAbir
+  async (videoUrl) => {
+    const rep = await fetch(`https://crrvvh33-hteeg.hf.space/ffx/${encodeURIComponent(videoUrl)}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) })
+    const d = await rep.json()
+    const a = (d?.links || []).find((l) => l.kind === 'audio' && l.url)
+    return a?.url
+  },
+  // 4) Y2Mate API public
+  async (videoUrl) => {
+    const rep = await fetch(`https://api.y2mate.com/api/ajaxSearch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `q=${encodeURIComponent(videoUrl)}&vt=mp3`,
+      signal: AbortSignal.timeout(20000)
+    })
+    const d = await rep.json()
+    const links = d?.links?.mp3 || {}
+    const first = Object.values(links)[0]
+    return first?.url
+  }
 ]
+
+async function getAudioBuffer(videoUrl) {
+  for (const fn of APIS) {
+    try {
+      const dl = await fn(videoUrl)
+      if (!dl) continue
+      const rep = await fetch(dl, { signal: AbortSignal.timeout(45000) })
+      if (!rep.ok) continue
+      const buf = Buffer.from(await rep.arrayBuffer())
+      if (buf.length > 1000 && buf.slice(0, 1).toString() !== '<') return buf
+    } catch {}
+  }
+  throw new Error('Toutes les APIs ont échoué')
+}
 
 export default {
   nom: 'play',
   categorie: 'Music',
-  desc: 'Télécharger une musique depuis YouTube (yt-dlp via Invidious)',
+  desc: 'Télécharger une musique depuis YouTube (APIs publiques de secours)',
   run: async ({ sock, jid, msg, args }) => {
     const query = Array.isArray(args) ? args.join(' ').trim() : String(args || '').trim()
     if (!query) return sock.sendMessage(jid, { text: '⚠️ Usage : .play <titre ou lien YouTube>' }, { quoted: msg })
 
-    const base = path.join(os.tmpdir(), `play_${Date.now()}`)
-
     try {
       await sock.sendMessage(jid, { text: `🔎 Recherche de « ${query} »…` }, { quoted: msg })
 
-      // 1) Trouver l'ID vidéo
-      let videoId = null
-      const m = query.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([A-Za-z0-9_-]{11})/)
-      if (m) videoId = m[1]
-      else {
+      let videoUrl = query
+      if (!/youtu\.?be/.test(query)) {
         const rep = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, {
-          signal: AbortSignal.timeout(12000),
-          headers: { 'User-Agent': 'Mozilla/5.0' }
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+          signal: AbortSignal.timeout(12000)
         })
         const html = await rep.text()
-        const match = html.match(/\/watch\?v=([A-Za-z0-9_-]{11})/)
-        if (match) videoId = match[1]
+        const m = html.match(/\/watch\?v=([A-Za-z0-9_-]{11})/)
+        if (!m) throw new Error('Aucun résultat trouvé')
+        videoUrl = `https://www.youtube.com/watch?v=${m[1]}`
       }
-      if (!videoId) throw new Error('Aucun résultat trouvé')
 
       await sock.sendMessage(jid, { text: `⬇️ Téléchargement en cours…` }, { quoted: msg })
+      const buffer = await getAudioBuffer(videoUrl)
 
-      // 2) Tenter yt-dlp avec différents clients YouTube
-      const clients = ['android', 'ios', 'tv', 'web_safari', 'mweb']
-      let success = false
-
-      for (const client of clients) {
-        try {
-          await execFileAsync('yt-dlp', [
-            '--no-playlist',
-            '--extractor-args', `youtube:player_client=${client}`,
-            '-x',
-            '--audio-format', 'mp3',
-            '--audio-quality', '128K',
-            '--max-filesize', '25M',
-            '-o', `${base}.%(ext)s`,
-            `https://www.youtube.com/watch?v=${videoId}`
-          ], { timeout: 90000, maxBuffer: 10 * 1024 * 1024 })
-
-          const dossier = path.dirname(base)
-          const prefixe = path.basename(base)
-          const fichiers = fs.readdirSync(dossier).filter((f) => f.startsWith(prefixe))
-          const audio = fichiers.find((f) => f.endsWith('.mp3')) || fichiers[0]
-          if (audio) {
-            const buffer = fs.readFileSync(path.join(dossier, audio))
-            await sock.sendMessage(jid, { audio: buffer, mimetype: 'audio/mpeg' }, { quoted: msg })
-            console.log(`✅ .play envoyé (client ${client})`)
-            success = true
-            break
-          }
-        } catch {}
+      if (buffer.length > 25 * 1024 * 1024) {
+        return sock.sendMessage(jid, { text: '⚠️ Fichier trop lourd (Max 25 Mo).' }, { quoted: msg })
       }
 
-      if (!success) throw new Error('Tous les clients YouTube ont échoué')
-
+      await sock.sendMessage(jid, { audio: buffer, mimetype: 'audio/mpeg' }, { quoted: msg })
+      console.log('✅ .play envoyé')
     } catch (e) {
       console.error('❌ Erreur .play :', e?.message)
-      await sock.sendMessage(jid, {
-        text: `❌ Impossible de lire cette musique : ${e?.message || 'erreur inconnue'}`
-      }, { quoted: msg }).catch(() => {})
-    } finally {
-      try {
-        const dossier = path.dirname(base)
-        const prefixe = path.basename(base)
-        for (const f of fs.readdirSync(dossier)) {
-          if (f.startsWith(prefixe)) fs.rmSync(path.join(dossier, f), { force: true })
-        }
-      } catch {}
+      await sock.sendMessage(jid, { text: `❌ Impossible de lire cette musique : ${e?.message || 'erreur inconnue'}` }, { quoted: msg }).catch(() => {})
     }
   }
 }
