@@ -58,6 +58,8 @@ export async function intercepterViewOnce(sock, m) {
   }
 }
 
+import { t } from '../lib/langue.js'
+
 export default {
   nom: 'vv',
   categorie: 'Media',
@@ -68,9 +70,9 @@ export default {
       const qInfo = msg.message?.extendedTextMessage?.contextInfo
       const quoted = qInfo?.quotedMessage
       const id = qInfo?.stanzaId
-      if (!quoted && !id) return reply('⚠️ Réponds à une photo/vidéo à vue unique avec .vv')
+      if (!quoted && !id) return reply(`⚠️ ${t('vv_utilise')}`)
 
-      const avertissement = `\n\n⚠️ *Nb : Ne pas utiliser cet outil pour nuire à qui que ce soit.*`
+      const avertissement = `\n\n⚠️ *${t('vv_avert')}*`
 
       // 1) Cache mémoire
       if (id && global.__vvCache?.has(id)) {
@@ -101,7 +103,7 @@ export default {
       }
 
       // 3) Fallback direct
-      if (!quoted) return reply("⚠️ Média introuvable dans le cache.")
+      if (!quoted) return reply("`⚠️ ${t('vv_introuvable')}`")
       const inner = deballer(quoted)
       if (!inner) return reply('⚠️ Message cité illisible.')
       const type = getContentType(inner)
