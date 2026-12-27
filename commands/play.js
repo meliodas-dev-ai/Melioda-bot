@@ -81,15 +81,12 @@ export default {
         return sock.sendMessage(jid, { text: '⚠️ Fichier trop lourd (Max 25 Mo).' }, { quoted: msg })
       }
 
-      {
-          const nomFichier = (titre || 'musique').replace(/[^a-zA-Z0-9-_ ]/g, '').trim().slice(0, 60) + '.mp3'
-          await sock.sendMessage(jid, { audio: buffer, mimetype: 'audio/mpeg' }, { quoted: msg })
-          await sock.sendMessage(jid, {
-            document: buffer,
-            mimetype: 'audio/mpeg',
-            fileName: nomFichier
-          }, { quoted: msg })
-        }, { quoted: msg })
+      await sock.sendMessage(jid, { audio: buffer, mimetype: 'audio/mpeg' }, { quoted: msg })
+      await sock.sendMessage(jid, {
+        document: buffer,
+        mimetype: 'audio/mpeg',
+        fileName: 'musique.mp3'
+      }, { quoted: msg })
       console.log('✅ .play envoyé')
     } catch (e) {
       console.error('❌ Erreur .play :', e?.message)
