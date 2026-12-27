@@ -47,11 +47,15 @@ async function getAudioBuffer(videoUrl) {
   throw new Error('Toutes les APIs ont échoué')
 }
 
+const enCoursPlay = new Set()
+
 export default {
   nom: 'play',
   categorie: 'Music',
   desc: 'Télécharger une musique depuis YouTube (APIs publiques de secours)',
   run: async ({ sock, jid, msg, args }) => {
+    if (enCoursPlay.size >= 2) return sock.sendMessage(jid, { text: '⏳ Trop de téléchargements en cours, réessaie dans quelques secondes.' }, { quoted: msg })
+    enCoursPlay.add(jid)
     const query = Array.isArray(args) ? args.join(' ').trim() : String(args || '').trim()
     if (!query) return sock.sendMessage(jid, { text: '⚠️ Usage : .play <titre ou lien YouTube>' }, { quoted: msg })
 
@@ -83,5 +87,6 @@ export default {
       console.error('❌ Erreur .play :', e?.message)
       await sock.sendMessage(jid, { text: `❌ Impossible de lire cette musique : ${e?.message || 'erreur inconnue'}` }, { quoted: msg }).catch(() => {})
     }
+    enCoursPlay.delete(jid)
   }
 }
