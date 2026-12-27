@@ -11,18 +11,18 @@ export default {
     try {
       await sock.sendMessage(jid, { text: `🔎 Recherche de « ${query} »…` }, { quoted: msg })
 
-      // 1) Recherche via l'API Teddy Tech
-      const searchUrl = `https://api.nexray.eu.cc/search/youtube?query=${encodeURIComponent(query)}`
+      // 1) Recherche via l'API Teddy Tech (paramètre q=, pas query=)
+      const searchUrl = `https://api.nexray.eu.cc/search/youtube?q=${encodeURIComponent(query)}`
       const searchRep = await fetch(searchUrl, { signal: AbortSignal.timeout(15000) })
       if (!searchRep.ok) throw new Error(`Recherche HTTP ${searchRep.status}`)
       const searchData = await searchRep.json()
 
-      // Extraire le premier résultat vidéo
-      const results = searchData?.results || searchData?.data || searchData?.videos || []
+      // Extraire le premier résultat vidéo (plusieurs formats possibles)
+      const results = searchData?.results || searchData?.data || searchData?.videos || searchData?.result || []
       const first = Array.isArray(results) ? results[0] : null
       if (!first) throw new Error('Aucun résultat trouvé')
 
-      const videoUrl = first.url || first.link || first.videoUrl || `https://www.youtube.com/watch?v=${first.id || first.videoId}`
+      const videoUrl = first.url || first.link || first.videoUrl || first.uri || `https://www.youtube.com/watch?v=${first.id || first.videoId}`
       const title = first.title || first.name || 'Audio'
 
       await sock.sendMessage(jid, { text: `⬇️ Téléchargement de *${title}*…` }, { quoted: msg })
@@ -33,7 +33,7 @@ export default {
       if (!dlRep.ok) throw new Error(`Téléchargement HTTP ${dlRep.status}`)
 
       const dlData = await dlRep.json()
-      const audioUrl = dlData?.url || dlData?.downloadUrl || dlData?.link || dlData?.data?.url
+      const audioUrl = dlData?.url || dlData?.downloadUrl || dlData?.link || dlData?.data?.url || dlData?.result?.url
       if (!audioUrl) throw new Error('Lien audio introuvable')
 
       // 3) Récupérer le fichier audio
