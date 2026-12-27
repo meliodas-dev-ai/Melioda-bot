@@ -56,8 +56,8 @@ export default {
       const audioBuffer = fs.readFileSync(fichierOgg);
       await sock.sendMessage(jid, { 
         audio: audioBuffer, 
-        mimetype: 'audio/ogg; codecs=opus',
-        ptt: true 
+        mimetype: 'audio/mp4',
+        ptt: false 
       }, { quoted: msg });
 
     } catch (e) {
