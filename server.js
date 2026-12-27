@@ -75,6 +75,6 @@ app.get('/api/stats', (req, res) => {
 
 await chargerCommandes()
 const port = process.env.PORT || 3000
-app.listen(port, '0.0.0.0', () => console.log(`🌐 Site prêt : http://localhost:${port}`))
+app.listen(port, () => console.log(`🌐 Site prêt : http://localhost:${port}`))
 if (process.env.SERVEUR_TELEGRAM !== 'oui') restaurerSessions()
 demarrerTelegram()
