@@ -1,4 +1,5 @@
 import { lire, ecrire } from '../lib/db.js'
+import { t } from '../lib/langue.js'
 
 export default {
   nom: 'autolikestatus',
@@ -12,7 +13,7 @@ export default {
       const actuel = lire('autolikestatus', false)
       return sock.sendMessage(
         jid,
-        { text: `❤️ Auto-like statuts actuellement : *${actuel ? 'ON' : 'OFF'}*\n\nUsage : .autolikestatus on|off` },
+        { text: `❤️ ${t('__TRAD__QXV0by1saWtlIHN0YXR1dHMgYWN0dWVsbGVtZW50__')} : *${actuel ? 'ON' : 'OFF'}*\n\n${t('__TRAD__VXNhZ2UgOg==__')} .autolikestatus on|off` },
         { quoted: msg }
       )
     }

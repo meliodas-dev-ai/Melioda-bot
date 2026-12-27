@@ -5,7 +5,7 @@ export default {
   run: async ({ sock, jid, msg, args }) => {
     const liste = Array.isArray(args) ? args : String(args || '').split(/\s+/).filter(Boolean)
     const ip = liste[0]
-    if (!ip) return sock.sendMessage(jid, { text: '⚠️ Usage : .ip <adresse IP>' }, { quoted: msg })
+    if (!ip) return sock.sendMessage(jid, { text: `⚠️ ${t('__TRAD__VXNhZ2UgOg==__')} .ip <adresse IP>` }, { quoted: msg })
     try {
       const rep = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city,isp,org,as,query`)
       const d = await rep.json()

@@ -4,13 +4,15 @@ function chiffres(jid) {
   return String(jid || '').split('@')[0].split(':')[0].replace(/\D/g, '')
 }
 
+import { t } from '../lib/langue.js'
+
 export default {
   nom: 'kickall',
   categorie: 'Groupe',
   desc: 'Retire tous les membres du groupe sauf le bot et l’admin principal',
   run: async ({ sock, jid, msg }) => {
     if (!jid.endsWith('@g.us')) {
-      return sock.sendMessage(jid, { text: '⚠️ Cette commande fonctionne uniquement dans un groupe.' }, { quoted: msg })
+      return sock.sendMessage(jid, { text: `⚠️ ${t('kickall_groupe')}` }, { quoted: msg })
     }
 
     const botIds = [
@@ -36,7 +38,7 @@ export default {
       })
       const estAdmin = exp?.admin === 'admin' || exp?.admin === 'superadmin'
       if (!estAdmin) {
-        return sock.sendMessage(jid, { text: '⚠️ Seul un administrateur peut utiliser .kickall.' }, { quoted: msg })
+        return sock.sendMessage(jid, { text: `⚠️ ${t('kickall_admin')}` }, { quoted: msg })
       }
 
       // Cibles : tout le monde SAUF le bot et l'auteur de la commande
@@ -50,10 +52,10 @@ export default {
         .map((p) => p.id)
 
       if (cibles.length === 0) {
-        return sock.sendMessage(jid, { text: 'ℹ️ Aucun membre à retirer.' }, { quoted: msg })
+        return sock.sendMessage(jid, { text: `ℹ️ ${t('kickall_ok')}` }, { quoted: msg })
       }
 
-      await sock.sendMessage(jid, { text: `⏳ Expulsion de ${cibles.length} membre(s)…` }, { quoted: msg })
+      await sock.sendMessage(jid, { text: `⏳ ${t('__TRAD__RXhwdWxzaW9uIGRl__')} ${cibles.length} ${t('__TRAD__bWVtYnJlKHMp__')}…` }, { quoted: msg })
 
       for (let i = 0; i < cibles.length; i += 10) {
         const lot = cibles.slice(i, i + 10)
@@ -68,7 +70,7 @@ export default {
       console.log(`✅ kickall terminé sur ${jid} : ${cibles.length} retiré(s)`)
     } catch (e) {
       console.error('❌ Erreur .kickall :', e?.message)
-      await sock.sendMessage(jid, { text: `❌ Erreur : ${e?.message || 'inconnue'}` }, { quoted: msg }).catch(() => {})
+      await sock.sendMessage(jid, { text: `❌ ${t('__TRAD__RXJyZXVyIDo=__')} ${e?.message || 'inconnue'}` }, { quoted: msg }).catch(() => {})
     }
   }
 }

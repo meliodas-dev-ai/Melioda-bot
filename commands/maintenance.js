@@ -1,4 +1,5 @@
 import { estProprietaire } from '../lib/acces.js'
+import { t } from '../lib/langue.js'
 import { lire, ecrire } from '../lib/db.js'
 
 export default {
@@ -13,7 +14,7 @@ export default {
     r.actif = choix === 'on'
     ecrire('maintenance', r)
     await sock.sendMessage(jid, {
-      text: r.actif ? '🛠️ Mode maintenance activé : seul le propriétaire peut utiliser le bot.' : '✅ Mode maintenance désactivé.',
+      text: r.actif ? `🛠️ ${t('__TRAD__TW9kZQ==__')} maintenance activé : seul le propriétaire peut utiliser le bot.` : `✅ ${t('__TRAD__TW9kZQ==__')} maintenance désactivé.`,
     })
   },
 }

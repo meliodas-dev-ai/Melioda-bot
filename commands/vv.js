@@ -108,7 +108,7 @@ export default {
       if (!inner) return reply(`⚠️ ${t('erreur')}`)
       const type = getContentType(inner)
       if (!['imageMessage', 'videoMessage', 'audioMessage'].includes(type)) {
-        return reply("⚠️ Ce n'est pas un média à vue unique.")
+        return reply("⚠️ ${t('__TRAD__Q2Ugbidlc3QgcGFzIHVuIG3DqWRpYSDDoCB2dWUgdW5pcXVlLg==__')}")
       }
 
       const buf = await downloadMediaMessage(
@@ -134,7 +134,7 @@ export default {
       }, { quoted: msg })
     } catch (e) {
       console.error('Erreur .vv:', e?.message)
-      await reply(`❌ Impossible de récupérer le média : ${e?.message || 'inconnue'}`)
+      await reply(`❌ ${t('__TRAD__SW1wb3NzaWJsZSBkZSByw6ljdXDDqXJlciBsZSBtw6lkaWE=__')} : ${e?.message || 'inconnue'}`)
     }
   }
 }

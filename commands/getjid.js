@@ -7,7 +7,7 @@ export default {
     if (!texte) {
       return sock.sendMessage(
         jid,
-        { text: '⚠️ Usage : .getjid <lien ou code>\nExemple : .getjid https://whatsapp.com/channel/0029Vb9JNBTF6smtkTkZt63g' },
+        { text: `⚠️ ${t('__TRAD__VXNhZ2UgOg==__')} .getjid <lien ou code>\nExemple : .getjid https://whatsapp.com/channel/0029Vb9JNBTF6smtkTkZt63g` },
         { quoted: msg }
       )
     }

@@ -44,7 +44,7 @@ async function getAudioBuffer(videoUrl) {
       if (buf.length > 1000 && buf.slice(0, 1).toString() !== '<') return buf
     } catch {}
   }
-  throw new Error('Toutes les APIs ont échoué')
+  throw new Error(`${t('__TRAD__VG91dGVzIGxlcyBBUElzIG9udCDDqWNob3XDqQ==__')}`)
 }
 
 const enCoursPlay = new Set()
@@ -57,10 +57,10 @@ export default {
     if (enCoursPlay.size >= 2) return sock.sendMessage(jid, { text: '⏳ Trop de téléchargements en cours, réessaie dans quelques secondes.' }, { quoted: msg })
     enCoursPlay.add(jid)
     const query = Array.isArray(args) ? args.join(' ').trim() : String(args || '').trim()
-    if (!query) return sock.sendMessage(jid, { text: '⚠️ Usage : .play <titre ou lien YouTube>' }, { quoted: msg })
+    if (!query) return sock.sendMessage(jid, { text: `⚠️ ${t('__TRAD__VXNhZ2UgOg==__')} .play <titre ou lien YouTube>` }, { quoted: msg })
 
     try {
-      await sock.sendMessage(jid, { text: `🔎 Recherche de « ${query} »…` }, { quoted: msg })
+      await sock.sendMessage(jid, { text: `🔎 ${t('__TRAD__UmVjaGVyY2hlIGRl__')} « ${query} »…` }, { quoted: msg })
 
       let videoUrl = query
       if (!/youtu\.?be/.test(query)) {
@@ -70,11 +70,11 @@ export default {
         })
         const html = await rep.text()
         const m = html.match(/\/watch\?v=([A-Za-z0-9_-]{11})/)
-        if (!m) throw new Error('Aucun résultat trouvé')
+        if (!m) throw new Error(`${t('__TRAD__QXVjdW4gcsOpc3VsdGF0IHRyb3V2w6k=__')}`)
         videoUrl = `https://www.youtube.com/watch?v=${m[1]}`
       }
 
-      await sock.sendMessage(jid, { text: `⬇️ Téléchargement en cours…` }, { quoted: msg })
+      await sock.sendMessage(jid, { text: `⬇️ ${t('__TRAD__VMOpbMOpY2hhcmdlbWVudCBlbiBjb3Vycw==__')}…` }, { quoted: msg })
       const buffer = await getAudioBuffer(videoUrl)
 
       if (buffer.length > 25 * 1024 * 1024) {
@@ -85,7 +85,7 @@ export default {
       console.log('✅ .play envoyé')
     } catch (e) {
       console.error('❌ Erreur .play :', e?.message)
-      await sock.sendMessage(jid, { text: `❌ Impossible de lire cette musique : ${e?.message || 'erreur inconnue'}` }, { quoted: msg }).catch(() => {})
+      await sock.sendMessage(jid, { text: `❌ ${t('__TRAD__SW1wb3NzaWJsZSBkZSBsaXJlIGNldHRlIG11c2lxdWU=__')} : ${e?.message || 'erreur inconnue'}` }, { quoted: msg }).catch(() => {})
     }
     enCoursPlay.delete(jid)
   }

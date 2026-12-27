@@ -2,6 +2,7 @@ import fs from 'fs'
 import { stylePro } from '../lib/stylePro.js'
 import { lire } from '../lib/db.js'
 import { categories } from '../lib/categories.js'
+import { t, langue } from '../lib/langue.js'
 
 const SOUS = [
   ['group', 'GROUP MENU'],
@@ -64,7 +65,7 @@ export default {
     t += `│◈├─⋄ 𝚄𝚂𝙴𝚁      : ${numero ? '@' + numero : 'UTILISATEUR'}\n`
     t += '│◈├─⋄ 𝚂𝚃𝙰𝚃𝚄𝚂  : 𝙾𝙽𝙻𝙸𝙽𝙴\n'
     t += '│◈├─⋄ 𝚅𝙴𝚁𝚂𝙸𝙾𝙽  : 𝟸.𝟶.𝟶\n'
-    t += `│◈├─⋄ 𝙼𝙾𝘿𝙴      : ${prive ? '𝙿𝚁𝙸𝚅𝙰𝚃𝙴' : '𝙿𝚄𝙱𝙻𝙸𝙲'}\n`
+    t += `│◈├─⋄ 𝙼𝙾𝘿𝙴      : ${prive ? t('prive') : t('public')}\n`
     t += `│◈├─⋄ 𝙿𝚁𝙴𝙵𝙸𝚇   : ${p}\n`
     t += '╰─────\n  \n'
 

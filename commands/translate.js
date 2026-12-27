@@ -5,7 +5,7 @@ export default {
   run: async ({ sock, jid, msg, args }) => {
     const liste = Array.isArray(args) ? args : String(args || '').split(/\s+/).filter(Boolean)
     if (liste.length < 2) {
-      return sock.sendMessage(jid, { text: '⚠️ Usage : .translate <langue> <texte>\nExemple : .translate fr Good morning' }, { quoted: msg })
+      return sock.sendMessage(jid, { text: `⚠️ ${t('__TRAD__VXNhZ2UgOg==__')} .translate <langue> <texte>\nExemple : .translate fr Good morning` }, { quoted: msg })
     }
     const langue = liste[0].toLowerCase()
     const texte = liste.slice(1).join(' ')
