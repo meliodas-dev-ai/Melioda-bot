@@ -30,6 +30,7 @@ export default {
         'yt-dlp',
         [
           '--no-playlist',
+          '--cookies', path.join(process.cwd(), 'youtube_cookies.txt'),
           '--skip-download',
           '--print', '%(id)s|||%(title)s|||%(duration)s|||%(duration_string)s',
           cible
@@ -63,6 +64,7 @@ export default {
         'yt-dlp',
         [
           '--no-playlist',
+          '--cookies', path.join(process.cwd(), 'youtube_cookies.txt'),
           '-x',
           '--audio-format', 'mp3',
           '--audio-quality', '128K',
