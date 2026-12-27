@@ -58,7 +58,8 @@ export default {
         audio: audioBuffer, 
         mimetype: 'audio/mp4',
         ptt: false 
-      }, { quoted: msg });
+      },
+      { document: audioBuffer, mimetype: 'audio/mpeg', fileName: 'tts.mp3' }, { quoted: msg });
 
     } catch (e) {
       console.error("Erreur .tts:", e);
