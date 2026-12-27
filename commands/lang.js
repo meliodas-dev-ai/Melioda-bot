@@ -1,22 +1,27 @@
-import { lire, ecrire } from '../lib/db.js'
-import { estGroupe, controleBienvenue } from '../lib/groupe.js'
+import { langue, changerLangue, t } from '../lib/langue.js'
 
 export default {
   nom: 'lang',
-  alias: ['langue'],
-  run: async ({ sock, jid, msg, args, config }) => {
-    if (estGroupe(jid)) {
-      const meta = await controleBienvenue(sock, msg, jid)
-      if (!meta) return
-    }
-    const choix = (args[0] || '').toLowerCase()
-    if (choix !== 'fr' && choix !== 'en') {
-      const actuel = lire(`langue:${jid}`, 'fr')
+  categorie: 'Admin',
+  desc: 'Changer la langue du bot (fr/en)',
+  run: async ({ sock, jid, msg, args }) => {
+    const val = (Array.isArray(args) ? args[0] : String(args || '').split(/\s+/)[0] || '').toLowerCase()
+
+    if (!val) {
       return sock.sendMessage(jid, {
-        text: `Utilisation : ${config.prefix}lang fr | en\nLangue actuelle : ${actuel === 'en' ? 'English' : 'Français'}`,
-      })
+        text: `🌐 ${t('langue_actuelle')} : *${langue().toUpperCase()}*\n${t('langues_dispo')}`
+      }, { quoted: msg })
     }
-    ecrire(`langue:${jid}`, choix)
-    await sock.sendMessage(jid, { text: choix === 'en' ? '✅ Language set to English.' : '✅ Langue définie : français.' })
-  },
+
+    if (!['fr', 'en'].includes(val)) {
+      return sock.sendMessage(jid, {
+        text: `⚠️ ${t('langues_dispo')}`
+      }, { quoted: msg })
+    }
+
+    changerLangue(val)
+    await sock.sendMessage(jid, {
+      text: `✅ ${t('langue_changee')}`
+    }, { quoted: msg })
+  }
 }
