@@ -1,56 +1,7 @@
-import fs from 'fs'
-import os from 'os'
-import path from 'path'
-
-const PIPED_INSTANCES = [
-  'https://pipedapi.kavin.rocks',
-  'https://pipedapi.leptons.xyz',
-  'https://piped-api.lunar.icu',
-  'https://pipedapi.r4fo.com',
-  'https://pipedapi.ngn.tf'
-]
-
-async function chercherVideo(query) {
-  // Si c'est un lien YouTube, on extrait l'ID
-  const match = query.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([A-Za-z0-9_-]{11})/)
-  if (match) return match[1]
-
-  // Sinon, recherche via Piped
-  for (const base of PIPED_INSTANCES) {
-    try {
-      const rep = await fetch(`${base}/search?q=${encodeURIComponent(query)}&filter=videos`, { signal: AbortSignal.timeout(8000) })
-      if (!rep.ok) continue
-      const data = await rep.json()
-      const first = data?.items?.find((i) => i.url?.includes('watch?v='))
-      if (first) {
-        const id = first.url.split('watch?v=')[1]?.split('&')[0]
-        if (id) return id
-      }
-    } catch {}
-  }
-  throw new Error('Aucun résultat trouvé')
-}
-
-async function getAudioUrl(videoId) {
-  for (const base of PIPED_INSTANCES) {
-    try {
-      const rep = await fetch(`${base}/streams/${videoId}`, { signal: AbortSignal.timeout(8000) })
-      if (!rep.ok) continue
-      const data = await rep.json()
-      const audios = (data.audioStreams || []).filter((a) => a.url)
-      if (!audios.length) continue
-      // Prendre le meilleur audio (M4A/AAC en priorité)
-      audios.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))
-      return { url: audios[0].url, title: data.title || 'audio', duration: data.duration || 0 }
-    } catch {}
-  }
-  throw new Error('Impossible de récupérer le lien audio')
-}
-
 export default {
   nom: 'play',
   categorie: 'Music',
-  desc: 'Télécharger une musique depuis YouTube via Piped (sans cookies)',
+  desc: 'Télécharger une musique depuis YouTube (API publique sans clé)',
   run: async ({ sock, jid, msg, args }) => {
     const query = Array.isArray(args) ? args.join(' ').trim() : String(args || '').trim()
     if (!query) {
@@ -60,22 +11,43 @@ export default {
     try {
       await sock.sendMessage(jid, { text: `🔎 Recherche de « ${query} »…` }, { quoted: msg })
 
-      const videoId = await chercherVideo(query)
-      const { url, title, duration } = await getAudioUrl(videoId)
+      // 1) Recherche via l'API Teddy Tech
+      const searchUrl = `https://api.nexray.eu.cc/search/youtube?query=${encodeURIComponent(query)}`
+      const searchRep = await fetch(searchUrl, { signal: AbortSignal.timeout(15000) })
+      if (!searchRep.ok) throw new Error(`Recherche HTTP ${searchRep.status}`)
+      const searchData = await searchRep.json()
 
-      if (duration > 900) {
-        return sock.sendMessage(jid, { text: `⚠️ Musique trop longue (${Math.floor(duration / 60)} min). Max 15 min.` }, { quoted: msg })
-      }
+      // Extraire le premier résultat vidéo
+      const results = searchData?.results || searchData?.data || searchData?.videos || []
+      const first = Array.isArray(results) ? results[0] : null
+      if (!first) throw new Error('Aucun résultat trouvé')
+
+      const videoUrl = first.url || first.link || first.videoUrl || `https://www.youtube.com/watch?v=${first.id || first.videoId}`
+      const title = first.title || first.name || 'Audio'
 
       await sock.sendMessage(jid, { text: `⬇️ Téléchargement de *${title}*…` }, { quoted: msg })
 
-      const rep = await fetch(url, { signal: AbortSignal.timeout(30000) })
-      if (!rep.ok) throw new Error(`HTTP ${rep.status}`)
-      const buffer = Buffer.from(await rep.arrayBuffer())
+      // 2) Téléchargement audio via l'API Teddy Tech
+      const downloadUrl = `https://api.nexray.eu.cc/download/youtube/audio?url=${encodeURIComponent(videoUrl)}`
+      const dlRep = await fetch(downloadUrl, { signal: AbortSignal.timeout(45000) })
+      if (!dlRep.ok) throw new Error(`Téléchargement HTTP ${dlRep.status}`)
+
+      const dlData = await dlRep.json()
+      const audioUrl = dlData?.url || dlData?.downloadUrl || dlData?.link || dlData?.data?.url
+      if (!audioUrl) throw new Error('Lien audio introuvable')
+
+      // 3) Récupérer le fichier audio
+      const audioRep = await fetch(audioUrl, { signal: AbortSignal.timeout(45000) })
+      if (!audioRep.ok) throw new Error(`Audio HTTP ${audioRep.status}`)
+      const buffer = Buffer.from(await audioRep.arrayBuffer())
+
+      if (buffer.length > 25 * 1024 * 1024) {
+        return sock.sendMessage(jid, { text: '⚠️ Fichier trop lourd (Max 25 Mo).' }, { quoted: msg })
+      }
 
       await sock.sendMessage(jid, {
         audio: buffer,
-        mimetype: 'audio/mp4'
+        mimetype: 'audio/mpeg'
       }, { quoted: msg })
 
       console.log(`✅ .play envoyé : ${title}`)
