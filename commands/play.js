@@ -1,7 +1,7 @@
 export default {
   nom: 'play',
   categorie: 'Music',
-  desc: 'Télécharger une musique depuis YouTube (API publique sans clé)',
+  desc: 'Télécharger une musique depuis YouTube (API publique avec secours)',
   run: async ({ sock, jid, msg, args }) => {
     const query = Array.isArray(args) ? args.join(' ').trim() : String(args || '').trim()
     if (!query) {
@@ -11,32 +11,56 @@ export default {
     try {
       await sock.sendMessage(jid, { text: `🔎 Recherche de « ${query} »…` }, { quoted: msg })
 
-      // 1) Recherche via l'API Teddy Tech (paramètre q=, pas query=)
-      const searchUrl = `https://api.nexray.eu.cc/search/youtube?q=${encodeURIComponent(query)}`
-      const searchRep = await fetch(searchUrl, { signal: AbortSignal.timeout(15000) })
-      if (!searchRep.ok) throw new Error(`Recherche HTTP ${searchRep.status}`)
-      const searchData = await searchRep.json()
+      // Étape 1 : Recherche de la vidéo (via Teddy Tech)
+      let videoUrl = null
+      let title = 'Audio'
 
-      // Extraire le premier résultat vidéo (plusieurs formats possibles)
-      const results = searchData?.results || searchData?.data || searchData?.videos || searchData?.result || []
-      const first = Array.isArray(results) ? results[0] : null
-      if (!first) throw new Error('Aucun résultat trouvé')
-
-      const videoUrl = first.url || first.link || first.videoUrl || first.uri || `https://www.youtube.com/watch?v=${first.id || first.videoId}`
-      const title = first.title || first.name || 'Audio'
+      const match = query.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([A-Za-z0-9_-]{11})/)
+      if (match) {
+        videoUrl = `https://www.youtube.com/watch?v=${match[1]}`
+      } else {
+        const searchUrl = `https://api.nexray.eu.cc/search/youtube?q=${encodeURIComponent(query)}`
+        const searchRep = await fetch(searchUrl, { signal: AbortSignal.timeout(15000) })
+        if (!searchRep.ok) throw new Error(`Recherche HTTP ${searchRep.status}`)
+        const searchData = await searchRep.json()
+        const results = searchData?.results || searchData?.data || searchData?.videos || []
+        const first = Array.isArray(results) ? results[0] : null
+        if (!first) throw new Error('Aucun résultat trouvé')
+        videoUrl = first.url || first.link || first.videoUrl || `https://www.youtube.com/watch?v=${first.id || first.videoId}`
+        title = first.title || first.name || 'Audio'
+      }
 
       await sock.sendMessage(jid, { text: `⬇️ Téléchargement de *${title}*…` }, { quoted: msg })
 
-      // 2) Téléchargement audio via l'API Teddy Tech
-      const downloadUrl = `https://api.nexray.eu.cc/download/youtube/audio?url=${encodeURIComponent(videoUrl)}`
-      const dlRep = await fetch(downloadUrl, { signal: AbortSignal.timeout(45000) })
-      if (!dlRep.ok) throw new Error(`Téléchargement HTTP ${dlRep.status}`)
+      // Étape 2 : Téléchargement audio (FAK LABS en priorité, Teddy Tech en secours)
+      let audioUrl = null
 
-      const dlData = await dlRep.json()
-      const audioUrl = dlData?.url || dlData?.downloadUrl || dlData?.link || dlData?.data?.url || dlData?.result?.url
-      if (!audioUrl) throw new Error('Lien audio introuvable')
+      // Tentative 1 : FAK LABS (liens valides 3h, plus fiable) [citation:2][citation:6]
+      try {
+        const fakUrl = `https://yt-dl-api.faizankhichi.me/?url=${encodeURIComponent(videoUrl)}&format=mp3&quality=128`
+        const fakRep = await fetch(fakUrl, { signal: AbortSignal.timeout(20000) })
+        if (fakRep.ok) {
+          const fakData = await fakRep.json()
+          audioUrl = fakData?.downloadUrl || fakData?.directUrl
+          if (fakData?.title) title = fakData.title
+        }
+      } catch {}
 
-      // 3) Récupérer le fichier audio
+      // Tentative 2 : Teddy Tech (si FAK LABS échoue)
+      if (!audioUrl) {
+        try {
+          const teddyUrl = `https://api.nexray.eu.cc/download/youtube/audio?url=${encodeURIComponent(videoUrl)}`
+          const teddyRep = await fetch(teddyUrl, { signal: AbortSignal.timeout(20000) })
+          if (teddyRep.ok) {
+            const teddyData = await teddyRep.json()
+            audioUrl = teddyData?.url || teddyData?.downloadUrl || teddyData?.link
+          }
+        } catch {}
+      }
+
+      if (!audioUrl) throw new Error('Aucun lien audio valide trouvé')
+
+      // Étape 3 : Récupération du fichier audio
       const audioRep = await fetch(audioUrl, { signal: AbortSignal.timeout(45000) })
       if (!audioRep.ok) throw new Error(`Audio HTTP ${audioRep.status}`)
       const buffer = Buffer.from(await audioRep.arrayBuffer())
