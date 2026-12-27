@@ -1,4 +1,4 @@
-import { downloadMediaMessage } from '@tristancage/baileys'
+import { downloadMediaMessage } from '@whiskeysockets/baileys'
 import pino from 'pino'
 import { controleAdmin } from '../lib/groupe.js'
 

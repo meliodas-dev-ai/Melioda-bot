@@ -1,7 +1,7 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { downloadMediaMessage, normalizeMessageContent, getContentType } from '@tristancage/baileys'
+import { downloadMediaMessage, normalizeMessageContent, getContentType } from '@whiskeysockets/baileys'
 
 const DOSSIER_VV = path.join(os.tmpdir(), 'cache_vv')
 try { fs.mkdirSync(DOSSIER_VV, { recursive: true }) } catch (e) { console.log('⚠️ mkdir vv:', e.message) }

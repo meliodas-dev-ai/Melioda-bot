@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
-import { downloadMediaMessage } from '@tristancage/baileys'
+import { downloadMediaMessage } from '@whiskeysockets/baileys'
 import pino from 'pino'
 
 const lancer = promisify(execFile)

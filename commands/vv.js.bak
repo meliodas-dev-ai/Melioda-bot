@@ -1,4 +1,4 @@
-import { downloadMediaMessage, normalizeMessageContent, getContentType } from '@tristancage/baileys';
+import { downloadMediaMessage, normalizeMessageContent, getContentType } from '@whiskeysockets/baileys';
 
 export default {
   nom: 'vv',
