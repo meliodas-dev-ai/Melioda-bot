@@ -1,4 +1,64 @@
 const APIS = [
+  // 5) Cobalt API (relais communautaire, sans clé)
+  async (videoUrl) => {
+    const rep = await fetch('https://api.cobalt.tools/api/json', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ url: videoUrl, isAudioOnly: true }),
+      signal: AbortSignal.timeout(20000)
+    })
+    const d = await rep.json()
+    return d?.url
+  },
+  // Y2Mate miroir
+  async (videoUrl) => {
+    const rep = await fetch('https://api.y2mate.nu/api/ajaxSearch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'q=' + encodeURIComponent(videoUrl) + '&vt=mp3',
+      signal: AbortSignal.timeout(20000)
+    })
+    const d = await rep.json()
+    const links = d?.links?.mp3 || {}
+    const first = Object.values(links)[0]
+    return first?.url
+  },
+  // SaveFrom
+  async (videoUrl) => {
+    const rep = await fetch('https://api.savefrom.net/api/convert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: videoUrl, format: 'mp3' }),
+      signal: AbortSignal.timeout(20000)
+    })
+    const d = await rep.json()
+    return d?.url || d?.downloadUrl
+  },
+  // YT1s
+  async (videoUrl) => {
+    const rep = await fetch('https://yt1s.com/api/ajaxSearch/index', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'q=' + encodeURIComponent(videoUrl) + '&vt=mp3',
+      signal: AbortSignal.timeout(20000)
+    })
+    const d = await rep.json()
+    const links = d?.links?.mp3 || {}
+    const first = Object.values(links)[0]
+    return first?.url
+  },
+  // SSYouTube
+  async (videoUrl) => {
+    const rep = await fetch('https://ssyoutube.com/api/convert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: videoUrl }),
+      signal: AbortSignal.timeout(20000)
+    })
+    const d = await rep.json()
+    return d?.url
+  },
+
   // 1) FAK LABS
   async (videoUrl) => {
     const rep = await fetch(`https://yt-dl-api.faizankhichi.me/?url=${encodeURIComponent(videoUrl)}&format=mp3&quality=128`, { signal: AbortSignal.timeout(20000) })
