@@ -54,10 +54,14 @@ export default {
   categorie: 'Music',
   desc: 'Télécharger une musique depuis YouTube (APIs publiques de secours)',
   run: async ({ sock, jid, msg, args }) => {
-    if (enCoursPlay.size >= 2) return sock.sendMessage(jid, { text: '⏳ Trop de téléchargements en cours, réessaie dans quelques secondes.' }, { quoted: msg })
+        const query = Array.isArray(args) ? args.join(' ').trim() : String(args || '').trim()
+    if (!query) {
+      return sock.sendMessage(jid, { text: '⚠️ Usage : .play <titre ou lien YouTube>' }, { quoted: msg })
+    }
+    if (enCoursPlay.size >= 2) {
+      return sock.sendMessage(jid, { text: '⏳ Trop de téléchargements en cours, réessaie dans quelques secondes.' }, { quoted: msg })
+    }
     enCoursPlay.add(jid)
-    const query = Array.isArray(args) ? args.join(' ').trim() : String(args || '').trim()
-    if (!query) return sock.sendMessage(jid, { text: '⚠️ Usage : .play <titre ou lien YouTube>' }, { quoted: msg })
 
     try {
       await sock.sendMessage(jid, { text: `🔎 Recherche de « ${query} »…` }, { quoted: msg })
